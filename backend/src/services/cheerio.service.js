@@ -1,4 +1,5 @@
 const fs = require("fs/promises");
+const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const axios = require("axios");
@@ -8,7 +9,11 @@ const cheerio = require("cheerio");
 // CONFIGURATION
 // ==========================================
 
-const STORAGE_ROOT = path.resolve(__dirname, "../../storage");
+const STORAGE_ROOT =
+  process.env.STORAGE_DIR ||
+  (process.env.VERCEL
+    ? path.join(os.tmpdir(), "documentary-research-storage")
+    : path.resolve(__dirname, "../../storage"));
 
 const RAW_HTML_DIR = path.join(STORAGE_ROOT, "raw-html");
 const JSON_DIR = path.join(STORAGE_ROOT, "json");

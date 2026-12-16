@@ -6,6 +6,7 @@ const rateLimit = require("express-rate-limit");
 const scrapingRoutes = require("./routes/scraping.routes");
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = Number(process.env.PORT) || 5000;
 
 app.use(helmet());
@@ -23,6 +24,22 @@ const limiter = rateLimit({
   legacyHeaders: false,
 });
 app.use(limiter);
+
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    ok: true,
+    service: "documentary-research-system-backend",
+    endpoints: {
+      health: "GET /health",
+      scrapeStatic: "POST /api/scrape/static",
+      createScrape: "POST /api/scrape",
+      listScrapes: "GET /api/scrape",
+      getScrape: "GET /api/scrape/:id",
+      updateScrape: "PATCH /api/scrape/:id",
+      deleteScrape: "DELETE /api/scrape/:id",
+    },
+  });
+});
 
 app.get("/health", (_req, res) => {
   res.status(200).json({
