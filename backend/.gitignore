@@ -1,0 +1,7 @@
+node_modules/
+.env
+*.log
+storage/
+crawlee_storage/
+.DS_Store
+Thumbs.db
