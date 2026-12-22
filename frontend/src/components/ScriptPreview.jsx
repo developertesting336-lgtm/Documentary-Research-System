@@ -49,7 +49,13 @@ const TABS = [
   { id: "scraped", label: "Scraped data", icon: Database },
 ];
 
-function ScriptPreview({ script, activeTab, onTabChange }) {
+function ScriptPreview({
+  script,
+  activeTab,
+  onTabChange,
+  isLoading = false,
+  hasError = false,
+}) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showSubModal, setShowSubModal] = useState(false);
   const [previewUnlocked, setPreviewUnlocked] = useState(false);
@@ -345,7 +351,7 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
       )}
 
       {/* 15s AI Video Generation View */}
-      {activeTab === "video" && (
+      {activeTab === "video" && !isLoading && !hasError && (
         <div className="animate-fade-in overflow-hidden rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm sm:p-5 lg:p-6">
           <div className="mb-4 flex flex-col justify-between gap-3 border-b border-slate-200 pb-3.5 md:flex-row md:items-center">
             <div className="flex flex-wrap items-center gap-2.5">

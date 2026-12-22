@@ -83,9 +83,9 @@ function App() {
   const urlInputRef = useRef(null);
 
   async function handleGenerate(url) {
-    setIsLoading(true);
-    setError("");
     setActiveTab("scenes");
+    setError("");
+    setIsLoading(true);
 
     try {
       const result = await generateScriptFromUrl(url);
@@ -157,6 +157,8 @@ function App() {
             script={script}
             activeTab={activeTab}
             onTabChange={setActiveTab}
+            isLoading={isLoading}
+            hasError={Boolean(error)}
           />
         )}
 
