@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Clock,
+  Database,
   FileText,
   LayoutGrid,
   Link2,
@@ -8,6 +9,7 @@ import {
 } from "lucide-react";
 import ExportButtons from "./ExportButtons";
 import SceneCard from "./SceneCard";
+import ScrapedDataSection from "./ScrapedDataSection";
 
 function formatClock(totalSeconds) {
   const mins = Math.floor(totalSeconds / 60);
@@ -33,6 +35,7 @@ const TABS = [
   { id: "scenes", label: "Scenes", icon: LayoutGrid },
   { id: "full", label: "Full script", icon: FileText },
   { id: "narration", label: "Narration", icon: Mic },
+  { id: "scraped", label: "Scraped data", icon: Database },
 ];
 
 function ScriptPreview({ script }) {
@@ -219,6 +222,9 @@ function ScriptPreview({ script }) {
           </div>
         </div>
       )}
+
+      {/* Scraped Data Tab */}
+      {activeTab === "scraped" && <ScrapedDataSection script={script} />}
     </section>
   );
 }
