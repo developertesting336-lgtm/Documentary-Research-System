@@ -56,7 +56,6 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
   const [previewUnlocked, setPreviewUnlocked] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(PREVIEW_LIMIT_SECONDS);
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
-  const [videoNotice, setVideoNotice] = useState("");
   const [videoSrc, setVideoSrc] = useState("/demo-video.mp4");
   const [geminiPreview, setGeminiPreview] = useState(null);
   const [generatedForScriptKey, setGeneratedForScriptKey] = useState(null);
@@ -71,7 +70,6 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
 
   useEffect(() => {
     setGeminiPreview(null);
-    setVideoNotice("");
     setPreviewUnlocked(false);
     setSecondsLeft(PREVIEW_LIMIT_SECONDS);
   }, [scriptKey]);
@@ -117,7 +115,6 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
     setGeminiPreview(null);
     setPreviewUnlocked(false);
     setSecondsLeft(PREVIEW_LIMIT_SECONDS);
-    setVideoNotice("Preparing your Scene 01 video preview...");
 
     const sceneOne = scenes[0] || null;
 
@@ -132,20 +129,13 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
       if (result?.mode === "gemini-cinematic" && (result.audioUrl || result.images?.length)) {
         setGeminiPreview(result);
         setGeneratedForScriptKey(scriptKey);
-        setVideoNotice("Scene 01 preview is ready! Playing now.");
       } else {
         setVideoSrc("/demo-video.mp4");
         setGeneratedForScriptKey(scriptKey);
-        setVideoNotice("Showing Scene 01 preview.");
       }
-    } catch (err) {
-      const detail =
-        err?.response?.data?.error ||
-        err?.message ||
-        "Video preview unavailable.";
+    } catch {
       setVideoSrc("/demo-video.mp4");
       setGeneratedForScriptKey(scriptKey);
-      setVideoNotice(`${detail} Showing 15-second demo preview.`);
     } finally {
       setIsGeneratingVideo(false);
     }
@@ -397,10 +387,6 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
         <div className="animate-fade-in overflow-hidden rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm sm:p-5 lg:p-6">
           <div className="mb-4 flex flex-col justify-between gap-3 border-b border-slate-200 pb-3.5 md:flex-row md:items-center">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-700">
-                <Sparkles className="h-3 w-3" />
-                <span>15s AI Video Preview</span>
-              </span>
               {!isGeneratingVideo && !previewUnlocked && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
                   <Crown className="h-3 w-3" />
@@ -428,12 +414,6 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
               </a>
             </div>
           </div>
-
-          {videoNotice && (
-            <p className="mb-3 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3.5 py-2 text-xs text-indigo-800">
-              {videoNotice}
-            </p>
-          )}
 
           {isGeneratingVideo ? (
             <div className="flex aspect-video max-h-[68vh] w-full flex-col items-center justify-center rounded-2xl bg-[#0b0e21] p-6 text-center text-white">
