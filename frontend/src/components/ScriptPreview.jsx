@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Clock,
   Crown,
@@ -10,7 +10,6 @@ import {
   Loader2,
   Mic,
   Sparkles,
-  Volume2,
 } from "lucide-react";
 import ExportButtons from "./ExportButtons";
 import SceneCard from "./SceneCard";
@@ -56,56 +55,29 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
   const [previewUnlocked, setPreviewUnlocked] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(PREVIEW_LIMIT_SECONDS);
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
-  const [videoSrc, setVideoSrc] = useState("/demo-video.mp4");
+  const [videoError, setVideoError] = useState("");
   const [geminiPreview, setGeminiPreview] = useState(null);
   const [generatedForScriptKey, setGeneratedForScriptKey] = useState(null);
-  const [isMutedFallback, setIsMutedFallback] = useState(false);
-  const videoRef = useRef(null);
 
   const scriptKey = script
     ? `${script.id || ""}|${script.sourceUrl || ""}|${script.title || ""}`
     : "";
   const hasVideoForCurrentScript =
-    Boolean(scriptKey) && generatedForScriptKey === scriptKey;
+    Boolean(scriptKey) &&
+    generatedForScriptKey === scriptKey &&
+    Boolean(geminiPreview);
 
   useEffect(() => {
     setSelectedIndex(0);
     setGeminiPreview(null);
+    setVideoError("");
     setPreviewUnlocked(false);
     setSecondsLeft(PREVIEW_LIMIT_SECONDS);
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.currentTime = 0;
-    }
     if (activeTab === "video") {
       onTabChange?.("scenes");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scriptKey]);
-
-  useEffect(() => {
-    if (activeTab !== "video" || isGeneratingVideo || geminiPreview) return;
-    const videoEl = videoRef.current;
-    if (!videoEl) return;
-
-    videoEl.currentTime = 0;
-    const attemptPlay = async () => {
-      try {
-        videoEl.muted = false;
-        setIsMutedFallback(false);
-        await videoEl.play();
-      } catch {
-        videoEl.muted = true;
-        setIsMutedFallback(true);
-        try {
-          await videoEl.play();
-        } catch {
-          // Ignore if browser strictly blocks autoplay
-        }
-      }
-    };
-    attemptPlay();
-  }, [activeTab, isGeneratingVideo, videoSrc, geminiPreview]);
 
   if (!script) return null;
 
@@ -121,6 +93,7 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
 
     onTabChange?.("video");
     setIsGeneratingVideo(true);
+    setVideoError("");
     setGeminiPreview(null);
     setPreviewUnlocked(false);
     setSecondsLeft(PREVIEW_LIMIT_SECONDS);
@@ -139,43 +112,23 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
         setGeminiPreview(result);
         setGeneratedForScriptKey(scriptKey);
       } else {
-        setVideoSrc("/demo-video.mp4");
-        setGeneratedForScriptKey(scriptKey);
+        throw new Error("Video preview could not be generated. Please try again.");
       }
-    } catch {
-      setVideoSrc("/demo-video.mp4");
-      setGeneratedForScriptKey(scriptKey);
+    } catch (err) {
+      setGeminiPreview(null);
+      setVideoError(
+        err?.response?.data?.error ||
+          err?.message ||
+          "Video preview could not be generated. Please try again."
+      );
     } finally {
       setIsGeneratingVideo(false);
-    }
-  }
-
-  function handleVideoTimeUpdate() {
-    const videoEl = videoRef.current;
-    if (!videoEl || previewUnlocked) return;
-
-    const current = videoEl.currentTime;
-    setSecondsLeft(Math.max(0, Math.ceil(PREVIEW_LIMIT_SECONDS - current)));
-
-    if (current >= PREVIEW_LIMIT_SECONDS) {
-      videoEl.pause();
-      videoEl.currentTime = PREVIEW_LIMIT_SECONDS;
-      setShowSubModal(true);
     }
   }
 
   function handleContinuePreview() {
     setPreviewUnlocked(true);
     setShowSubModal(false);
-    videoRef.current?.play().catch(() => {});
-  }
-
-  function handleUnmute() {
-    const videoEl = videoRef.current;
-    if (!videoEl) return;
-    videoEl.muted = false;
-    setIsMutedFallback(false);
-    videoEl.play().catch(() => {});
   }
 
   return (
@@ -413,14 +366,16 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
                 <Crown className="h-3.5 w-3.5" />
                 <span>Upgrade for full video</span>
               </button>
-              <a
-                href={videoSrc}
-                download="framewrite-15s-preview.mp4"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
-              >
-                <Download className="h-3.5 w-3.5 text-indigo-600" />
-                <span>Download</span>
-              </a>
+              {geminiPreview?.audioUrl && (
+                <a
+                  href={geminiPreview.audioUrl}
+                  download="framewrite-narration-preview.wav"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                >
+                  <Download className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>Download audio</span>
+                </a>
+              )}
             </div>
           </div>
 
@@ -446,30 +401,21 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
               onUpgrade={() => setShowSubModal(true)}
             />
           ) : (
-            <div className="relative w-full overflow-hidden rounded-2xl bg-[#071520] shadow-lg ring-1 ring-slate-900/15">
-              <video
-                ref={videoRef}
-                controls
-                autoPlay
-                playsInline
-                preload="auto"
-                onTimeUpdate={handleVideoTimeUpdate}
-                src={videoSrc}
-                className="aspect-video max-h-[68vh] w-full bg-[#071520] object-cover"
+            <div className="flex aspect-video max-h-[60vh] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+              <p className="font-serif text-xl text-slate-900">
+                {videoError ? "Could not generate video preview" : "Ready to generate preview"}
+              </p>
+              <p className="mt-1.5 max-w-md text-xs text-slate-600">
+                {videoError || "Click Generate video to create a Scene 01 preview for this script."}
+              </p>
+              <button
+                type="button"
+                onClick={handleGenerate15sVideo}
+                className="brand-gradient mt-4 inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-110"
               >
-                Your browser does not support the video tag.
-              </video>
-
-              {isMutedFallback && (
-                <button
-                  type="button"
-                  onClick={handleUnmute}
-                  className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-indigo-600"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                  <span>Unmute</span>
-                </button>
-              )}
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>{videoError ? "Try again" : "Generate video"}</span>
+              </button>
             </div>
           )}
         </div>

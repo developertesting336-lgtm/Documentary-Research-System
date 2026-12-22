@@ -95,6 +95,7 @@ function App() {
         .getElementById("studio")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
+      setActiveTab("scenes");
       const message =
         err?.response?.data?.error ||
         err?.response?.data?.message ||
@@ -152,6 +153,7 @@ function App() {
           <Loader />
         ) : (
           <ScriptPreview
+            key={`${script?.id || ""}|${script?.sourceUrl || ""}|${script?.title || ""}`}
             script={script}
             activeTab={activeTab}
             onTabChange={setActiveTab}
