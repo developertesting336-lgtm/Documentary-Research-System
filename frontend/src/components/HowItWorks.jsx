@@ -49,11 +49,11 @@ const STEPS = [
     iconBg: "from-pink-500 to-rose-500",
     glow: "group-hover:shadow-pink-500/25",
     accentText: "text-pink-600",
-    title: "Review & export",
+    title: "Generate video & export",
     description:
-      "Inspect every scene, switch between Full script and Narration views, copy instantly, or download production-ready TXT and JSON files.",
-    actionLabel: "Read full script",
-    actionType: "tab-full",
+      "Generate a video preview with AI documentary voiceover and animated visuals. Upgrade for full-length video, or export TXT and JSON.",
+    actionLabel: "Open Studio",
+    actionType: "tab-scenes",
   },
 ];
 

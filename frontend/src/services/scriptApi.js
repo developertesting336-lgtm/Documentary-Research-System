@@ -394,4 +394,42 @@ export async function fetchScrapes(params = {}) {
   return response.data;
 }
 
+// Start a 15-second Google Gemini AI documentary preview on the backend
+export async function startVideoPreview({ title, prompt, narration, scenes }) {
+  const endpoint = import.meta.env.DEV
+    ? "/api/video/generate"
+    : `${API_BASE_URL.replace(/\/$/, "")}/api/video/generate`;
+
+  const response = await axios.post(
+    endpoint,
+    {
+      title,
+      prompt,
+      narration,
+      scenes,
+    },
+    {
+      timeout: 90000,
+      headers: {
+        "Content-Type": "application/json",
+      },
+    }
+  );
+  return response.data;
+}
+
+// Poll Google Veo video generation status on the backend
+export async function checkVideoPreviewStatus(operationName) {
+  const response = await apiClient.get("/api/video/status", {
+    params: { operationName },
+  });
+  return response.data;
+}
+
+export function resolveBackendMediaUrl(relativeUrl) {
+  if (!relativeUrl) return "";
+  if (/^https?:\/\//i.test(relativeUrl)) return relativeUrl;
+  return `${API_BASE_URL.replace(/\/$/, "")}${relativeUrl}`;
+}
+
 export default apiClient;

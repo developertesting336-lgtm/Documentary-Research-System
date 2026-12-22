@@ -3,9 +3,9 @@ import {
   Database,
   Eye,
   FileCode2,
-  FileText,
   LayoutGrid,
   Mic,
+  PlayCircle,
 } from "lucide-react";
 
 const FEATURES = [
@@ -54,15 +54,15 @@ const FEATURES = [
     actionType: "tab-scraped",
   },
   {
-    icon: FileText,
-    badge: "Editorial",
-    badgeClass: "bg-amber-100 text-amber-800",
-    iconClass: "from-amber-500 to-orange-500",
-    title: "Full Continuous Draft",
+    icon: PlayCircle,
+    badge: "Video AI",
+    badgeClass: "bg-rose-100 text-rose-700",
+    iconClass: "from-rose-500 to-pink-500",
+    title: "AI Video Preview",
     description:
-      "Read and review the complete documentary from opening hook to closing resolve on one clean, printable canvas.",
-    linkLabel: "Read full script",
-    actionType: "tab-full",
+      "Generate a cinematic video preview with real AI documentary voiceover, animated visuals, and live subtitles—no re-renders needed per script.",
+    linkLabel: "Open Studio",
+    actionType: "tab-scenes",
   },
   {
     icon: FileCode2,

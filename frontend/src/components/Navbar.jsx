@@ -1,18 +1,55 @@
+import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 
 const NAV_LINKS = [
-  { href: "#generator", label: "Generator" },
-  { href: "#studio", label: "Studio" },
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#what-we-provide", label: "What we provide" },
+  { id: "generator", href: "#generator", label: "Generator" },
+  { id: "studio", href: "#studio", label: "Studio" },
+  { id: "how-it-works", href: "#how-it-works", label: "How it works" },
+  { id: "what-we-provide", href: "#what-we-provide", label: "What we provide" },
 ];
 
 function Navbar() {
+  const [activeId, setActiveId] = useState("generator");
+
+  useEffect(() => {
+    const sections = NAV_LINKS.map((link) =>
+      document.getElementById(link.id)
+    ).filter(Boolean);
+
+    if (!sections.length) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target?.id) {
+          setActiveId(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-20% 0px -60% 0px", threshold: [0.1, 0.4, 0.7] }
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  function handleNavClick(event, id) {
+    event.preventDefault();
+    setActiveId(id);
+    const target = document.getElementById(id);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.history.replaceState(null, "", `#${id}`);
+    }
+  }
+
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
       <div className="flex w-full items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10 xl:px-12">
         <a
           href="#generator"
+          onClick={(e) => handleNavClick(e, "generator")}
           className="group flex min-w-0 items-center gap-2.5 sm:gap-3"
         >
           <div className="brand-gradient flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-md shadow-indigo-500/25 transition-transform duration-300 group-hover:scale-105">
@@ -56,21 +93,30 @@ function Navbar() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-1 md:flex lg:gap-2"
+          className="hidden items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50/80 p-1 md:flex"
         >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700 lg:text-[13px]"
-            >
-              {link.label}
-            </a>
-          ))}
+          {NAV_LINKS.map((link) => {
+            const isActive = activeId === link.id;
+            return (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={(e) => handleNavClick(e, link.id)}
+                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 lg:text-[13px] ${
+                  isActive
+                    ? "bg-white text-indigo-700 shadow-xs ring-1 ring-indigo-100"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {link.label}
+              </a>
+            );
+          })}
         </nav>
 
         <a
           href="#generator"
+          onClick={(e) => handleNavClick(e, "generator")}
           className="brand-gradient inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-500/25 transition hover:brightness-110 sm:px-4"
         >
           <span>New script</span>

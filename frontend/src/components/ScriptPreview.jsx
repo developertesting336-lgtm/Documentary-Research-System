@@ -1,15 +1,27 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Clock,
+  Crown,
   Database,
+  Download,
   FileText,
   LayoutGrid,
   Link2,
+  Loader2,
   Mic,
+  Sparkles,
+  Volume2,
 } from "lucide-react";
 import ExportButtons from "./ExportButtons";
 import SceneCard from "./SceneCard";
 import ScrapedDataSection from "./ScrapedDataSection";
+import SubscriptionModal from "./SubscriptionModal";
+import CinematicPreviewPlayer from "./CinematicPreviewPlayer";
+import {
+  startVideoPreview,
+} from "../services/scriptApi";
+
+const PREVIEW_LIMIT_SECONDS = 15;
 
 function formatClock(totalSeconds) {
   const mins = Math.floor(totalSeconds / 60);
@@ -40,12 +52,132 @@ const TABS = [
 
 function ScriptPreview({ script, activeTab, onTabChange }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [showSubModal, setShowSubModal] = useState(false);
+  const [previewUnlocked, setPreviewUnlocked] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(PREVIEW_LIMIT_SECONDS);
+  const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
+  const [videoNotice, setVideoNotice] = useState("");
+  const [videoSrc, setVideoSrc] = useState("/demo-video.mp4");
+  const [geminiPreview, setGeminiPreview] = useState(null);
+  const [generatedForScriptKey, setGeneratedForScriptKey] = useState(null);
+  const [isMutedFallback, setIsMutedFallback] = useState(false);
+  const videoRef = useRef(null);
+
+  const scriptKey = script
+    ? `${script.id || ""}|${script.sourceUrl || ""}|${script.title || ""}`
+    : "";
+  const hasVideoForCurrentScript =
+    Boolean(scriptKey) && generatedForScriptKey === scriptKey;
+
+  useEffect(() => {
+    setGeminiPreview(null);
+    setVideoNotice("");
+    setPreviewUnlocked(false);
+    setSecondsLeft(PREVIEW_LIMIT_SECONDS);
+  }, [scriptKey]);
+
+  useEffect(() => {
+    if (activeTab !== "video" || isGeneratingVideo || geminiPreview) return;
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+
+    videoEl.currentTime = 0;
+    const attemptPlay = async () => {
+      try {
+        videoEl.muted = false;
+        setIsMutedFallback(false);
+        await videoEl.play();
+      } catch {
+        videoEl.muted = true;
+        setIsMutedFallback(true);
+        try {
+          await videoEl.play();
+        } catch {
+          // Ignore if browser strictly blocks autoplay
+        }
+      }
+    };
+    attemptPlay();
+  }, [activeTab, isGeneratingVideo, videoSrc, geminiPreview]);
 
   if (!script) return null;
 
   const scenes = withTimeRanges(script.scenes || []);
   const safeIndex = Math.min(selectedIndex, Math.max(scenes.length - 1, 0));
   const activeScene = scenes[safeIndex];
+
+  async function handleGenerate15sVideo() {
+    if (hasVideoForCurrentScript) {
+      onTabChange?.("video");
+      return;
+    }
+
+    onTabChange?.("video");
+    setIsGeneratingVideo(true);
+    setGeminiPreview(null);
+    setPreviewUnlocked(false);
+    setSecondsLeft(PREVIEW_LIMIT_SECONDS);
+    setVideoNotice("Preparing your Scene 01 video preview...");
+
+    const sceneOne = scenes[0] || null;
+
+    try {
+      const result = await startVideoPreview({
+        title: sceneOne?.title || script.title,
+        prompt: sceneOne?.visualDirection || script.summary || script.title,
+        narration: sceneOne?.narration || script.summary || "",
+        scenes: sceneOne ? [sceneOne] : [],
+      });
+
+      if (result?.mode === "gemini-cinematic" && (result.audioUrl || result.images?.length)) {
+        setGeminiPreview(result);
+        setGeneratedForScriptKey(scriptKey);
+        setVideoNotice("Scene 01 preview is ready! Playing now.");
+      } else {
+        setVideoSrc("/demo-video.mp4");
+        setGeneratedForScriptKey(scriptKey);
+        setVideoNotice("Showing Scene 01 preview.");
+      }
+    } catch (err) {
+      const detail =
+        err?.response?.data?.error ||
+        err?.message ||
+        "Video preview unavailable.";
+      setVideoSrc("/demo-video.mp4");
+      setGeneratedForScriptKey(scriptKey);
+      setVideoNotice(`${detail} Showing 15-second demo preview.`);
+    } finally {
+      setIsGeneratingVideo(false);
+    }
+  }
+
+  function handleVideoTimeUpdate() {
+    const videoEl = videoRef.current;
+    if (!videoEl || previewUnlocked) return;
+
+    const current = videoEl.currentTime;
+    setSecondsLeft(Math.max(0, Math.ceil(PREVIEW_LIMIT_SECONDS - current)));
+
+    if (current >= PREVIEW_LIMIT_SECONDS) {
+      videoEl.pause();
+      videoEl.currentTime = PREVIEW_LIMIT_SECONDS;
+      setShowSubModal(true);
+    }
+  }
+
+  function handleContinuePreview() {
+    setPreviewUnlocked(true);
+    setShowSubModal(false);
+    videoRef.current?.play().catch(() => {});
+  }
+
+  function handleUnmute() {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+    videoEl.muted = false;
+    setIsMutedFallback(false);
+    videoEl.play().catch(() => {});
+  }
 
   return (
     <section
@@ -96,9 +228,9 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
       </div>
 
       {/* Tabs */}
-      <div className="no-scrollbar overflow-x-auto border-b border-slate-200">
+      <div className="no-scrollbar flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
         <nav
-          className="-mb-px flex min-w-max items-center gap-5 sm:gap-7"
+          className="-mb-px flex min-w-0 flex-wrap items-center gap-4 sm:gap-7"
           aria-label="Script views"
         >
           {TABS.map((tab) => {
@@ -121,6 +253,28 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
             );
           })}
         </nav>
+
+        {!script.isExample && (
+          <button
+            type="button"
+            onClick={handleGenerate15sVideo}
+            disabled={isGeneratingVideo}
+            className="brand-gradient mb-2 inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-65 sm:text-[13px]"
+          >
+            {isGeneratingVideo ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {isGeneratingVideo
+                ? "Generating..."
+                : hasVideoForCurrentScript
+                  ? "Watch preview"
+                  : "Generate video"}
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Scenes Tab */}
@@ -237,6 +391,106 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
           <ScrapedDataSection script={script} />
         </div>
       )}
+
+      {/* 15s AI Video Generation View */}
+      {activeTab === "video" && (
+        <div className="animate-fade-in overflow-hidden rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm sm:p-5 lg:p-6">
+          <div className="mb-4 flex flex-col justify-between gap-3 border-b border-slate-200 pb-3.5 md:flex-row md:items-center">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-700">
+                <Sparkles className="h-3 w-3" />
+                <span>15s AI Video Preview</span>
+              </span>
+              {!isGeneratingVideo && !previewUnlocked && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
+                  <Crown className="h-3 w-3" />
+                  <span>{secondsLeft}s left</span>
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSubModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+              >
+                <Crown className="h-3.5 w-3.5" />
+                <span>Upgrade for full video</span>
+              </button>
+              <a
+                href={videoSrc}
+                download="framewrite-15s-preview.mp4"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+              >
+                <Download className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Download</span>
+              </a>
+            </div>
+          </div>
+
+          {videoNotice && (
+            <p className="mb-3 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3.5 py-2 text-xs text-indigo-800">
+              {videoNotice}
+            </p>
+          )}
+
+          {isGeneratingVideo ? (
+            <div className="flex aspect-video max-h-[68vh] w-full flex-col items-center justify-center rounded-2xl bg-[#0b0e21] p-6 text-center text-white">
+              <div className="brand-gradient mb-4 flex h-12 w-12 items-center justify-center rounded-2xl shadow-lg shadow-indigo-500/30">
+                <Loader2 className="h-6 w-6 animate-spin" />
+              </div>
+              <p className="font-serif text-xl sm:text-2xl">
+                Generating your video preview...
+              </p>
+              <p className="mt-1.5 max-w-md text-xs text-slate-300">
+                Crafting your narration, visuals, and scene timing. This usually
+                takes a few seconds.
+              </p>
+            </div>
+          ) : geminiPreview ? (
+            <CinematicPreviewPlayer
+              preview={geminiPreview}
+              durationSeconds={PREVIEW_LIMIT_SECONDS}
+              unlocked={previewUnlocked}
+              onLimitReached={() => setShowSubModal(true)}
+              onUpgrade={() => setShowSubModal(true)}
+            />
+          ) : (
+            <div className="relative w-full overflow-hidden rounded-2xl bg-[#071520] shadow-lg ring-1 ring-slate-900/15">
+              <video
+                ref={videoRef}
+                controls
+                autoPlay
+                playsInline
+                preload="auto"
+                onTimeUpdate={handleVideoTimeUpdate}
+                src={videoSrc}
+                className="aspect-video max-h-[68vh] w-full bg-[#071520] object-cover"
+              >
+                Your browser does not support the video tag.
+              </video>
+
+              {isMutedFallback && (
+                <button
+                  type="button"
+                  onClick={handleUnmute}
+                  className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-indigo-600"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>Unmute</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <SubscriptionModal
+        isOpen={showSubModal}
+        onClose={() => setShowSubModal(false)}
+        onContinuePreview={handleContinuePreview}
+      />
     </section>
   );
 }

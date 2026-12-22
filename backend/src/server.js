@@ -4,6 +4,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const scrapingRoutes = require("./routes/scraping.routes");
+const videoRoutes = require("./routes/video.routes");
 
 const app = express();
 app.set("trust proxy", 1);
@@ -37,6 +38,8 @@ app.get("/", (_req, res) => {
       getScrape: "GET /api/scrape/:id",
       updateScrape: "PATCH /api/scrape/:id",
       deleteScrape: "DELETE /api/scrape/:id",
+      generateVideo: "POST /api/video/generate",
+      videoStatus: "GET /api/video/status?operationName=...",
     },
   });
 });
@@ -51,6 +54,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/api/scrape", scrapingRoutes);
+app.use("/api/video", videoRoutes);
 
 app.use((err, _req, res, _next) => {
   console.error(err);
