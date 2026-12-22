@@ -85,6 +85,7 @@ function App() {
   async function handleGenerate(url) {
     setIsLoading(true);
     setError("");
+    setActiveTab("scenes");
 
     try {
       const result = await generateScriptFromUrl(url);

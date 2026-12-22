@@ -69,9 +69,18 @@ function ScriptPreview({ script, activeTab, onTabChange }) {
     Boolean(scriptKey) && generatedForScriptKey === scriptKey;
 
   useEffect(() => {
+    setSelectedIndex(0);
     setGeminiPreview(null);
     setPreviewUnlocked(false);
     setSecondsLeft(PREVIEW_LIMIT_SECONDS);
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.currentTime = 0;
+    }
+    if (activeTab === "video") {
+      onTabChange?.("scenes");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scriptKey]);
 
   useEffect(() => {
