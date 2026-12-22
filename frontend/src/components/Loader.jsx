@@ -10,20 +10,20 @@ function Loader() {
   return (
     <section
       aria-live="polite"
-      className="rounded-2xl border border-border-warm bg-white px-6 py-12 text-center shadow-sm"
+      className="rounded-2xl border border-border-warm bg-white px-4 py-9 text-center shadow-sm sm:px-6 sm:py-12"
     >
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-terracotta-soft text-terracotta ring-1 ring-terracotta-border">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
 
-      <h3 className="font-serif text-2xl text-ink">
+      <h3 className="font-serif text-xl text-ink sm:text-2xl">
         Writing your documentary script...
       </h3>
-      <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-muted">
+      <p className="mx-auto mt-1.5 max-w-md text-xs text-ink-muted sm:text-sm">
         Fetching content from the website and assembling a scene-by-scene draft.
       </p>
 
-      <div className="mx-auto mt-8 grid max-w-2xl gap-3 sm:grid-cols-3">
+      <div className="mx-auto mt-6 grid max-w-2xl grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-3">
         {STEPS.map((step, index) => {
           const Icon = step.icon;
           return (

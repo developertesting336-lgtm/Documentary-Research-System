@@ -1,9 +1,9 @@
 function Navbar() {
   return (
     <header className="sticky top-0 z-30 border-b border-border-warm bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center px-4 py-3.5 sm:px-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e85d2a] text-white shadow-sm">
+      <div className="mx-auto flex max-w-6xl items-center px-4 py-3 sm:px-6 sm:py-3.5 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e85d2a] text-white shadow-sm">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -30,11 +30,16 @@ function Navbar() {
               />
             </svg>
           </div>
-          <span className="text-[17px] font-semibold tracking-tight text-ink">
+          <span className="shrink-0 whitespace-nowrap text-base font-semibold tracking-tight text-ink sm:text-[17px]">
             Framewrite
           </span>
-          <span className="h-4 w-px bg-border-warm" aria-hidden="true" />
-          <span className="text-sm text-ink-muted">Documentary Studio</span>
+          <span
+            className="hidden h-4 w-px shrink-0 bg-border-warm sm:inline-block"
+            aria-hidden="true"
+          />
+          <span className="hidden truncate whitespace-nowrap text-sm text-ink-muted sm:inline">
+            Documentary Studio
+          </span>
         </div>
       </div>
     </header>

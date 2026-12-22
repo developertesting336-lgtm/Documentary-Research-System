@@ -18,9 +18,14 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: hidden;
+    background-color: var(--color-cream);
+  }
+
   body {
     font-family: var(--font-sans);
-    background-color: var(--color-cream);
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -30,4 +35,12 @@
     background-color: #f6d5c5;
     color: #1e1c1a;
   }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

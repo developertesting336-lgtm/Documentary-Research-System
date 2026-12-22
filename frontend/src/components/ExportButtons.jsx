@@ -39,11 +39,11 @@ function ExportButtons({ script }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5">
       <button
         type="button"
         onClick={handleCopy}
-        className="inline-flex items-center gap-2 rounded-lg border border-border-warm bg-white px-4 py-2 text-xs font-medium text-ink shadow-2xs transition hover:border-[#d6cfc5] hover:bg-[#faf8f4]"
+        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border-warm bg-white px-4 py-2.5 text-xs font-medium text-ink shadow-2xs transition hover:border-[#d6cfc5] hover:bg-[#faf8f4] sm:flex-initial sm:py-2"
       >
         {copied ? (
           <>
@@ -58,13 +58,13 @@ function ExportButtons({ script }) {
         )}
       </button>
 
-      <div className="relative" ref={menuRef}>
+      <div className="relative flex-1 sm:flex-initial" ref={menuRef}>
         <button
           type="button"
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
           aria-haspopup="menu"
-          className="inline-flex items-center gap-2 rounded-lg bg-[#22201e] px-4 py-2 text-xs font-medium text-white shadow-2xs transition hover:bg-[#33302d]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#22201e] px-4 py-2.5 text-xs font-medium text-white shadow-2xs transition hover:bg-[#33302d] sm:w-auto sm:py-2"
         >
           <Download className="h-3.5 w-3.5" />
           <span>Export</span>
@@ -76,7 +76,7 @@ function ExportButtons({ script }) {
         {open && (
           <div
             role="menu"
-            className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-border-warm bg-white py-1 shadow-lg shadow-black/8"
+            className="absolute right-0 left-0 z-20 mt-2 overflow-hidden rounded-xl border border-border-warm bg-white py-1 shadow-lg shadow-black/8 sm:left-auto sm:w-44"
           >
             <button
               type="button"

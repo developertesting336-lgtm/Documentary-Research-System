@@ -98,10 +98,10 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-cream text-ink">
+    <div className="min-h-screen overflow-x-clip bg-cream text-ink">
       <Navbar />
 
-      <main className="mx-auto max-w-6xl space-y-9 px-4 py-7 sm:px-6 sm:py-9">
+      <main className="mx-auto max-w-6xl space-y-7 px-4 py-5 sm:space-y-9 sm:px-6 sm:py-8 lg:px-8 lg:py-9">
         <ScriptForm onGenerate={handleGenerate} isLoading={isLoading} />
 
         {error && (

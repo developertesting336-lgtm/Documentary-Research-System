@@ -5,3 +5,5 @@ storage/
 crawlee_storage/
 .DS_Store
 Thumbs.db
+BaselineFallback.cjs
+webhook-proxy.js
