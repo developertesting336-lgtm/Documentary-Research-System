@@ -1,9 +1,11 @@
-import { useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { useRef, useState } from "react";
+import { AlertTriangle, ArrowUp } from "lucide-react";
 import Navbar from "./components/Navbar";
 import ScriptForm from "./components/ScriptForm";
 import Loader from "./components/Loader";
 import ScriptPreview from "./components/ScriptPreview";
+import HowItWorks from "./components/HowItWorks";
+import FeaturesSection from "./components/FeaturesSection";
 import { generateScriptFromUrl } from "./services/scriptApi";
 
 const EXAMPLE_DRAFT = {
@@ -75,8 +77,10 @@ const EXAMPLE_DRAFT = {
 
 function App() {
   const [script, setScript] = useState(EXAMPLE_DRAFT);
+  const [activeTab, setActiveTab] = useState("scenes");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const urlInputRef = useRef(null);
 
   async function handleGenerate(url) {
     setIsLoading(true);
@@ -85,29 +89,55 @@ function App() {
     try {
       const result = await generateScriptFromUrl(url);
       setScript({ ...result, isExample: false });
+      setActiveTab("scenes");
+      document
+        .getElementById("studio")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       const message =
         err?.response?.data?.error ||
         err?.response?.data?.message ||
         err?.message ||
-        "Unable to generate script. Make sure the backend server is running on port 5000.";
+        "Unable to generate script. Make sure the workflow server is reachable.";
       setError(message);
     } finally {
       setIsLoading(false);
     }
   }
 
+  function handleNavigate(actionType) {
+    if (actionType === "focus-input") {
+      document
+        .getElementById("generator")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => urlInputRef.current?.focus(), 350);
+      return;
+    }
+
+    if (actionType.startsWith("tab-")) {
+      setActiveTab(actionType.replace("tab-", ""));
+    }
+
+    document
+      .getElementById("studio")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
-    <div className="min-h-screen overflow-x-clip bg-cream text-ink">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-cream text-ink">
       <Navbar />
 
-      <main className="mx-auto max-w-6xl space-y-7 px-4 py-5 sm:space-y-9 sm:px-6 sm:py-8 lg:px-8 lg:py-9">
-        <ScriptForm onGenerate={handleGenerate} isLoading={isLoading} />
+      <main className="w-full flex-1 space-y-10 px-4 py-5 sm:space-y-14 sm:px-6 sm:py-7 lg:px-10 xl:px-12">
+        <ScriptForm
+          onGenerate={handleGenerate}
+          isLoading={isLoading}
+          inputRef={urlInputRef}
+        />
 
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-xl border border-[#efc4bc] bg-[#fdf2f0] p-4 text-sm text-[#8a2c22]"
+            className="animate-fade-in flex items-start gap-3 rounded-2xl border border-[#efc4bc] bg-[#fdf2f0] p-4 text-sm text-[#8a2c22]"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#c93f30]" />
             <div>
@@ -117,8 +147,42 @@ function App() {
           </div>
         )}
 
-        {isLoading ? <Loader /> : <ScriptPreview script={script} />}
+        {isLoading ? (
+          <Loader />
+        ) : (
+          <ScriptPreview
+            script={script}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+          />
+        )}
+
+        <HowItWorks onNavigate={handleNavigate} />
+
+        <FeaturesSection onNavigate={handleNavigate} />
       </main>
+
+      <footer className="mt-10 border-t border-slate-200/80 bg-white/80 backdrop-blur-sm">
+        <div className="flex w-full flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-slate-600 sm:flex-row sm:items-center sm:px-6 lg:px-10 xl:px-12">
+          <div>
+            <p className="font-semibold text-slate-900">
+              Framewrite — AI Documentary Studio
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Automated website research, scene-by-scene scripting &amp;
+              production export.
+            </p>
+          </div>
+
+          <a
+            href="#generator"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+          >
+            <span>Back to top</span>
+            <ArrowUp className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -43,7 +43,7 @@ function ExportButtons({ script }) {
       <button
         type="button"
         onClick={handleCopy}
-        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border-warm bg-white px-4 py-2.5 text-xs font-medium text-ink shadow-2xs transition hover:border-[#d6cfc5] hover:bg-[#faf8f4] sm:flex-initial sm:py-2"
+        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-50/40 sm:flex-initial sm:py-2"
       >
         {copied ? (
           <>
@@ -52,7 +52,7 @@ function ExportButtons({ script }) {
           </>
         ) : (
           <>
-            <Copy className="h-3.5 w-3.5 text-ink-muted" />
+            <Copy className="h-3.5 w-3.5 text-indigo-600" />
             <span>Copy script</span>
           </>
         )}
@@ -64,7 +64,7 @@ function ExportButtons({ script }) {
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
           aria-haspopup="menu"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#22201e] px-4 py-2.5 text-xs font-medium text-white shadow-2xs transition hover:bg-[#33302d] sm:w-auto sm:py-2"
+          className="brand-gradient inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/25 transition hover:brightness-110 sm:w-auto sm:py-2"
         >
           <Download className="h-3.5 w-3.5" />
           <span>Export</span>
@@ -76,7 +76,7 @@ function ExportButtons({ script }) {
         {open && (
           <div
             role="menu"
-            className="absolute right-0 left-0 z-20 mt-2 overflow-hidden rounded-xl border border-border-warm bg-white py-1 shadow-lg shadow-black/8 sm:left-auto sm:w-44"
+            className="absolute right-0 left-0 z-20 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl shadow-indigo-950/10 sm:left-auto sm:w-44"
           >
             <button
               type="button"
@@ -85,9 +85,9 @@ function ExportButtons({ script }) {
                 downloadScriptAsTxt(script);
                 setOpen(false);
               }}
-              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-ink transition hover:bg-cream"
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-slate-800 transition hover:bg-indigo-50"
             >
-              <FileText className="h-3.5 w-3.5 text-terracotta" />
+              <FileText className="h-3.5 w-3.5 text-indigo-600" />
               <span>Download TXT</span>
             </button>
             <button
@@ -97,9 +97,9 @@ function ExportButtons({ script }) {
                 downloadScriptAsJson(script);
                 setOpen(false);
               }}
-              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-ink transition hover:bg-cream"
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-medium text-slate-800 transition hover:bg-indigo-50"
             >
-              <FileCode2 className="h-3.5 w-3.5 text-ink-muted" />
+              <FileCode2 className="h-3.5 w-3.5 text-cyan-600" />
               <span>Download JSON</span>
             </button>
           </div>
