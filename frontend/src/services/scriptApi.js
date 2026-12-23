@@ -1,5 +1,4 @@
 import axios from "axios";
-
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
@@ -13,7 +12,7 @@ const apiClient = axios.create({
 
 const workflowClient = axios.create({
   baseURL: "/workflow",
-  timeout: 200000,
+  timeout: 125000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -363,9 +362,33 @@ export async function generateScriptFromUrl(url) {
       );
     }
 
+    if (error.response?.status === 502) {
+      throw new Error(
+        error.response?.data?.error ||
+        error.response?.data?.message ||
+        "Bad Gateway (502): The n8n workflow proxy failed to reach the upstream webhook."
+      );
+    }
+
     if (error.response?.status === 503) {
       throw new Error(
-        "AI service temporarily unavailable."
+        error.response?.data?.error ||
+        error.response?.data?.message ||
+        "Service Unavailable (503): The n8n workflow or AI service is temporarily unavailable."
+      );
+    }
+
+    if (error.response?.status === 504) {
+      throw new Error(
+        error.response?.data?.error ||
+        error.response?.data?.message ||
+        "Gateway Timeout (504): The n8n workflow took too long to respond. Check n8n Executions."
+      );
+    }
+
+    if (error.response?.status === 404) {
+      throw new Error(
+        "Webhook endpoint not found (404). Verify WORKFLOW_API_URL points to the active n8n production webhook."
       );
     }
 
@@ -426,9 +449,56 @@ export async function checkVideoPreviewStatus(operationName) {
   return response.data;
 }
 
+// Start a full local Remotion MP4 render job (with free local voiceover)
+export async function startLocalVideoRender(script) {
+  const endpoint = import.meta.env.DEV
+    ? "/api/video/render"
+    : `${API_BASE_URL.replace(/\/$/, "")}/api/video/render`;
+
+  const response = await axios.post(
+    endpoint,
+    {
+      title: script?.title || "Documentary",
+      duration_seconds: Number(script?.durationSeconds) || 0,
+      scenes: (script?.scenes || []).map((scene, index) => ({
+        scene_number: scene.sceneNumber || index + 1,
+        section_title: scene.title || `Scene ${index + 1}`,
+        duration_seconds: Number(scene.durationSeconds) || 10,
+        narration: scene.narration || "",
+        visual_suggestion: scene.visualDirection || "",
+        camera_movement: scene.cameraMovement || "zoom in",
+        background_music: scene.backgroundMusic || scene.audioCue || "",
+        sound_effects: scene.soundEffects || "",
+        on_screen_text: scene.onScreenText || "",
+        transition: scene.transition || "fade",
+      })),
+    },
+    {
+      timeout: 30000,
+      headers: {
+        "Content-Type": "application/json",
+      },
+    }
+  );
+  return response.data;
+}
+
+// Poll local Remotion MP4 render job status
+export async function getLocalVideoRenderStatus(jobId) {
+  const endpoint = import.meta.env.DEV
+    ? `/api/video/render/${encodeURIComponent(jobId)}`
+    : `${API_BASE_URL.replace(/\/$/, "")}/api/video/render/${encodeURIComponent(jobId)}`;
+
+  const response = await axios.get(endpoint, { timeout: 20000 });
+  return response.data;
+}
+
 export function resolveBackendMediaUrl(relativeUrl) {
   if (!relativeUrl) return "";
   if (/^https?:\/\//i.test(relativeUrl)) return relativeUrl;
+  if (import.meta.env.DEV && relativeUrl.startsWith("/api/video/")) {
+    return relativeUrl;
+  }
   return `${API_BASE_URL.replace(/\/$/, "")}${relativeUrl}`;
 }
 

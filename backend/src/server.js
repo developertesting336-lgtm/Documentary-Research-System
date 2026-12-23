@@ -23,6 +23,9 @@ const limiter = rateLimit({
   max: Number(process.env.RATE_LIMIT_MAX) || 100,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) =>
+    req.path.startsWith("/api/video/render/") ||
+    req.path.startsWith("/api/video/output/"),
 });
 app.use(limiter);
 

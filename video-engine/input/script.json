@@ -1,0 +1,42 @@
+{
+  "title": "Behind the Storefront",
+  "duration_seconds": 30,
+  "scenes": [
+    {
+      "scene_number": 1,
+      "section_title": "The First Three Seconds",
+      "duration_seconds": 10,
+      "narration": "Every day, thousands of visitors arrive at a digital storefront expecting the door to open instantly. When a page hesitates, momentum quietly disappears.",
+      "visual_suggestion": "Atmospheric macro framing with slow orbital geometry symbolizing latency and expectation.",
+      "camera_movement": "zoom in",
+      "background_music": "Warm ambient pulse",
+      "sound_effects": "Soft ticking tone",
+      "on_screen_text": "Speed shapes trust before a single word is read.",
+      "transition": "fade"
+    },
+    {
+      "scene_number": 2,
+      "section_title": "Inside the Architecture",
+      "duration_seconds": 10,
+      "narration": "Step behind the interface and you discover decades of layered scripts, brittle plugins, and hidden bottlenecks slowing down every interaction.",
+      "visual_suggestion": "Layered architectural rectangles rotating smoothly across a warm archival backdrop.",
+      "camera_movement": "pan right",
+      "background_music": "Minimal documentary marimba",
+      "sound_effects": "Subtle mechanical hum",
+      "on_screen_text": "Complexity hides beneath the simplest storefronts.",
+      "transition": "slide"
+    },
+    {
+      "scene_number": 3,
+      "section_title": "Built to Open Effortlessly",
+      "duration_seconds": 10,
+      "narration": "When teams rebuild with intent and clarity, the technology disappears. Pages load instantly, visitors stay engaged, and businesses earn room to grow.",
+      "visual_suggestion": "Flowing emerald horizon waves expanding outward with calm forward motion.",
+      "camera_movement": "zoom out",
+      "background_music": "Uplifting piano resolve",
+      "sound_effects": "Gentle atmospheric swell",
+      "on_screen_text": "Great engineering feels invisible.",
+      "transition": "wipe"
+    }
+  ]
+}

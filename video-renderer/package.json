@@ -1,0 +1,43 @@
+{
+  "name": "framewrite-video-renderer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production modular automated documentary video renderer (Remotion + Three.js + React Three Fiber + Edge TTS + Pixabay/Pexels + FFmpeg + PostgreSQL)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "worker": "node src/workers/render.worker.js",
+    "migrate": "node src/db/migrate.js",
+    "studio": "remotion studio src/remotion/index.tsx",
+    "test:health": "node -e \"fetch('http://127.0.0.1:5001/health').then(r=>r.json()).then(console.log).catch(console.error)\""
+  },
+  "dependencies": {
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "@react-three/fiber": "^9.1.2",
+    "@remotion/bundler": "4.0.290",
+    "@remotion/cli": "4.0.290",
+    "@remotion/renderer": "4.0.290",
+    "@remotion/three": "4.0.290",
+    "axios": "^1.8.4",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "ffmpeg-static": "^5.2.0",
+    "gsap": "^3.12.7",
+    "helmet": "^8.1.0",
+    "pg": "^8.14.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "4.0.290",
+    "three": "^0.175.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.10",
+    "@types/three": "^0.175.0",
+    "nodemon": "^3.1.9",
+    "typescript": "^5.8.2"
+  }
+}

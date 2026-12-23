@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   Clock,
-  Crown,
   Database,
   Download,
   FileText,
@@ -15,12 +14,11 @@ import ExportButtons from "./ExportButtons";
 import SceneCard from "./SceneCard";
 import ScrapedDataSection from "./ScrapedDataSection";
 import SubscriptionModal from "./SubscriptionModal";
-import CinematicPreviewPlayer from "./CinematicPreviewPlayer";
 import {
-  startVideoPreview,
+  getLocalVideoRenderStatus,
+  resolveBackendMediaUrl,
+  startLocalVideoRender,
 } from "../services/scriptApi";
-
-const PREVIEW_LIMIT_SECONDS = 15;
 
 function formatClock(totalSeconds) {
   const mins = Math.floor(totalSeconds / 60);
@@ -58,11 +56,11 @@ function ScriptPreview({
 }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showSubModal, setShowSubModal] = useState(false);
-  const [previewUnlocked, setPreviewUnlocked] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(PREVIEW_LIMIT_SECONDS);
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
+  const [renderProgress, setRenderProgress] = useState(0);
+  const [renderStage, setRenderStage] = useState("");
   const [videoError, setVideoError] = useState("");
-  const [geminiPreview, setGeminiPreview] = useState(null);
+  const [renderedVideoUrl, setRenderedVideoUrl] = useState("");
   const [generatedForScriptKey, setGeneratedForScriptKey] = useState(null);
 
   const scriptKey = script
@@ -71,14 +69,14 @@ function ScriptPreview({
   const hasVideoForCurrentScript =
     Boolean(scriptKey) &&
     generatedForScriptKey === scriptKey &&
-    Boolean(geminiPreview);
+    Boolean(renderedVideoUrl);
 
   useEffect(() => {
     setSelectedIndex(0);
-    setGeminiPreview(null);
+    setRenderedVideoUrl("");
+    setRenderProgress(0);
+    setRenderStage("");
     setVideoError("");
-    setPreviewUnlocked(false);
-    setSecondsLeft(PREVIEW_LIMIT_SECONDS);
     if (activeTab === "video") {
       onTabChange?.("scenes");
     }
@@ -91,7 +89,7 @@ function ScriptPreview({
   const safeIndex = Math.min(selectedIndex, Math.max(scenes.length - 1, 0));
   const activeScene = scenes[safeIndex];
 
-  async function handleGenerate15sVideo() {
+  async function handleGenerateFullVideo() {
     if (hasVideoForCurrentScript) {
       onTabChange?.("video");
       return;
@@ -100,35 +98,54 @@ function ScriptPreview({
     onTabChange?.("video");
     setIsGeneratingVideo(true);
     setVideoError("");
-    setGeminiPreview(null);
-    setPreviewUnlocked(false);
-    setSecondsLeft(PREVIEW_LIMIT_SECONDS);
-
-    const sceneOne = scenes[0] || null;
+    setRenderedVideoUrl("");
+    setRenderProgress(2);
+    setRenderStage("Starting local render engine...");
 
     try {
-      const result = await startVideoPreview({
-        title: sceneOne?.title || script.title,
-        prompt: sceneOne?.visualDirection || script.summary || script.title,
-        narration: sceneOne?.narration || script.summary || "",
-        scenes: sceneOne ? [sceneOne] : [],
-      });
-
-      if (
-        result?.mode === "gemini-cinematic" &&
-        (result.audioUrl || result.images?.length || result.previewNarration)
-      ) {
-        setGeminiPreview(result);
-        setGeneratedForScriptKey(scriptKey);
-      } else {
-        throw new Error("Video preview could not be generated. Please try again.");
+      const start = await startLocalVideoRender(script);
+      if (!start?.jobId) {
+        throw new Error(start?.error || "Could not start render job.");
       }
+
+      const jobId = start.jobId;
+      let completedUrl = "";
+
+      // Poll up to ~30 minutes (360 x 5s) so long multi-minute renders never falsely time out
+      for (let attempt = 0; attempt < 360; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        const status = await getLocalVideoRenderStatus(jobId);
+
+        if (typeof status?.progress === "number") {
+          setRenderProgress(status.progress);
+        }
+        if (status?.stage) {
+          setRenderStage(status.stage);
+        }
+
+        if (status?.status === "completed" && status?.videoUrl) {
+          completedUrl = resolveBackendMediaUrl(status.videoUrl);
+          break;
+        }
+        if (status?.status === "failed") {
+          throw new Error(status?.error || "Local video rendering failed.");
+        }
+      }
+
+      if (!completedUrl) {
+        throw new Error("Render timed out. Check backend logs.");
+      }
+
+      setRenderedVideoUrl(completedUrl);
+      setGeneratedForScriptKey(scriptKey);
+      setRenderProgress(100);
+      setRenderStage("Video ready!");
     } catch (err) {
-      setGeminiPreview(null);
+      setRenderedVideoUrl("");
       setVideoError(
         err?.response?.data?.error ||
           err?.message ||
-          "Video preview could not be generated. Please try again."
+          "Could not render video. Make sure the local backend is running on port 5000."
       );
     } finally {
       setIsGeneratingVideo(false);
@@ -136,7 +153,6 @@ function ScriptPreview({
   }
 
   function handleContinuePreview() {
-    setPreviewUnlocked(true);
     setShowSubModal(false);
   }
 
@@ -218,7 +234,7 @@ function ScriptPreview({
         {!script.isExample && (
           <button
             type="button"
-            onClick={handleGenerate15sVideo}
+            onClick={handleGenerateFullVideo}
             disabled={isGeneratingVideo}
             className="brand-gradient mb-2 inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-65 sm:text-[13px]"
           >
@@ -229,9 +245,9 @@ function ScriptPreview({
             )}
             <span>
               {isGeneratingVideo
-                ? "Generating..."
+                ? `Rendering ${renderProgress}%...`
                 : hasVideoForCurrentScript
-                  ? "Watch preview"
+                  ? "Watch video"
                   : "Generate video"}
             </span>
           </button>
@@ -358,68 +374,77 @@ function ScriptPreview({
         <div className="animate-fade-in overflow-hidden rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm sm:p-5 lg:p-6">
           <div className="mb-4 flex flex-col justify-between gap-3 border-b border-slate-200 pb-3.5 md:flex-row md:items-center">
             <div className="flex flex-wrap items-center gap-2.5">
-              {!isGeneratingVideo && !previewUnlocked && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
-                  <Crown className="h-3 w-3" />
-                  <span>{secondsLeft}s left</span>
+              {!isGeneratingVideo && renderedVideoUrl && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                  <span>Full HD MP4 Ready • Voiceover Included</span>
                 </span>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowSubModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
-              >
-                <Crown className="h-3.5 w-3.5" />
-                <span>Upgrade for full video</span>
-              </button>
-              {geminiPreview?.audioUrl && (
+              {renderedVideoUrl && (
                 <a
-                  href={geminiPreview.audioUrl}
-                  download="framewrite-narration-preview.wav"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                  href={renderedVideoUrl}
+                  download={`${(script.title || "documentary")
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-+|-+$/g, "")}.mp4`}
+                  className="brand-gradient inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-110"
                 >
-                  <Download className="h-3.5 w-3.5 text-indigo-600" />
-                  <span>Download audio</span>
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download MP4</span>
                 </a>
               )}
             </div>
           </div>
 
           {isGeneratingVideo ? (
-            <div className="flex aspect-video max-h-[68vh] w-full flex-col items-center justify-center rounded-2xl bg-[#0b0e21] p-6 text-center text-white">
+            <div className="flex aspect-video max-h-[68vh] w-full flex-col items-center justify-center rounded-2xl bg-[#0b0e21] p-6 text-center text-white sm:p-10">
               <div className="brand-gradient mb-4 flex h-12 w-12 items-center justify-center rounded-2xl shadow-lg shadow-indigo-500/30">
                 <Loader2 className="h-6 w-6 animate-spin" />
               </div>
               <p className="font-serif text-xl sm:text-2xl">
-                Generating your video preview...
+                Rendering your full documentary MP4...
               </p>
-              <p className="mt-1.5 max-w-md text-xs text-slate-300">
-                Crafting your narration, visuals, and scene timing. This usually
-                takes a few seconds.
+              <p className="mt-1.5 max-w-md text-xs text-slate-300 sm:text-sm">
+                {renderStage || "Generating voiceover narration and Full HD scenes..."}
               </p>
+
+              <div className="mt-6 w-full max-w-md">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/15">
+                  <div
+                    style={{ width: `${Math.max(2, renderProgress)}%` }}
+                    className="brand-gradient h-full rounded-full transition-all duration-300"
+                  />
+                </div>
+                <p className="mt-2 text-xs font-semibold tabular-nums text-cyan-300">
+                  {renderProgress}% complete
+                </p>
+              </div>
             </div>
-          ) : geminiPreview ? (
-            <CinematicPreviewPlayer
-              preview={geminiPreview}
-              durationSeconds={PREVIEW_LIMIT_SECONDS}
-              unlocked={previewUnlocked}
-              onLimitReached={() => setShowSubModal(true)}
-              onUpgrade={() => setShowSubModal(true)}
-            />
+          ) : renderedVideoUrl ? (
+            <div className="overflow-hidden rounded-2xl bg-[#060914] shadow-lg ring-1 ring-slate-900/15">
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                src={renderedVideoUrl}
+                className="aspect-video max-h-[72vh] w-full bg-[#060914] object-contain"
+              >
+                Your browser does not support the video tag.
+              </video>
+            </div>
           ) : (
             <div className="flex aspect-video max-h-[60vh] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
               <p className="font-serif text-xl text-slate-900">
-                {videoError ? "Could not generate video preview" : "Ready to generate preview"}
+                {videoError ? "Could not render documentary MP4" : "Ready to render documentary"}
               </p>
               <p className="mt-1.5 max-w-md text-xs text-slate-600">
-                {videoError || "Click Generate video to create a Scene 01 preview for this script."}
+                {videoError || "Click Generate video to render a full MP4 with local voiceover narration and synced scenes."}
               </p>
               <button
                 type="button"
-                onClick={handleGenerate15sVideo}
+                onClick={handleGenerateFullVideo}
                 className="brand-gradient mt-4 inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-110"
               >
                 <Sparkles className="h-3.5 w-3.5" />

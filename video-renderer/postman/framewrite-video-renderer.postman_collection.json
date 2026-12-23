@@ -1,0 +1,66 @@
+{
+  "info": {
+    "name": "Framewrite Video Renderer API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5001" },
+    { "key": "apiSecret", "value": "YOUR_VIDEO_API_SECRET" },
+    { "key": "jobId", "value": "documentary_001" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Queue Video Job (n8n Compatible)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-api-key", "value": "{{apiSecret}}" }
+        ],
+        "url": "{{baseUrl}}/api/video/jobs",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"job_id\": \"documentary_001\",\n  \"title\": \"Baseline IT Development\",\n  \"aspect_ratio\": \"16:9\",\n  \"tts\": \"edge-tts\",\n  \"scenes\": [\n    {\n      \"id\": 1,\n      \"narration\": \"Technology is changing the world faster than ever before.\",\n      \"visual\": \"Modern software development office\",\n      \"query\": \"software developers coding\",\n      \"voice\": \"en-IN-NeerjaNeural\",\n      \"transition\": \"fade\",\n      \"camera\": \"slow zoom\"\n    },\n    {\n      \"id\": 2,\n      \"narration\": \"Businesses are adopting digital solutions to scale globally.\",\n      \"visual\": \"Digital transformation and technology\",\n      \"query\": \"digital transformation business\",\n      \"voice\": \"en-IN-NeerjaNeural\",\n      \"transition\": \"slide\",\n      \"camera\": \"pan right\"\n    }\n  ],\n  \"media\": {\n    \"order\": [\"pixabay_video\", \"pexels_video\", \"pixabay_image\", \"pexels_image\", \"threejs\"],\n    \"safe_search\": true,\n    \"deduplicate\": true\n  },\n  \"render\": {\n    \"engine\": \"remotion\",\n    \"graphics\": \"threejs\",\n    \"encoder\": \"ffmpeg\",\n    \"fps\": 30,\n    \"format\": \"mp4\",\n    \"resolution\": \"720p\",\n    \"captions\": true,\n    \"timing\": \"audio\"\n  },\n  \"publication_allowed\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "Get Job Progress",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/video/jobs/{{jobId}}/progress"
+      }
+    },
+    {
+      "name": "List Video Jobs",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "x-api-key", "value": "{{apiSecret}}" }],
+        "url": "{{baseUrl}}/api/video/jobs"
+      }
+    },
+    {
+      "name": "Retry Failed Job",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "x-api-key", "value": "{{apiSecret}}" }],
+        "url": "{{baseUrl}}/api/video/jobs/{{jobId}}/retry"
+      }
+    },
+    {
+      "name": "Cancel Job",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "x-api-key", "value": "{{apiSecret}}" }],
+        "url": "{{baseUrl}}/api/video/jobs/{{jobId}}/cancel"
+      }
+    }
+  ]
+}

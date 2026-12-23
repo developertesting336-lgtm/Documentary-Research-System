@@ -6,6 +6,7 @@ import Loader from "./components/Loader";
 import ScriptPreview from "./components/ScriptPreview";
 import HowItWorks from "./components/HowItWorks";
 import FeaturesSection from "./components/FeaturesSection";
+import VideoStudioSection from "./components/VideoStudioSection";
 import { generateScriptFromUrl } from "./services/scriptApi";
 
 const EXAMPLE_DRAFT = {
@@ -163,6 +164,8 @@ function App() {
         )}
 
         <HowItWorks onNavigate={handleNavigate} />
+
+        <VideoStudioSection script={script} />
 
         <FeaturesSection onNavigate={handleNavigate} />
       </main>

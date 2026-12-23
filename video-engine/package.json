@@ -1,0 +1,24 @@
+{
+  "name": "framewrite-video-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent local Remotion video rendering engine for Framewrite Documentary Research System",
+  "scripts": {
+    "studio": "remotion studio src/index.jsx",
+    "render": "node services/render.js",
+    "render:test": "node services/render.js --input input/script.json --output output/test-documentary.mp4",
+    "preview": "remotion preview src/index.jsx"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.290",
+    "@remotion/cli": "4.0.290",
+    "@remotion/renderer": "4.0.290",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "4.0.290",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@ffprobe-installer/ffprobe": "^2.1.2"
+  }
+}
