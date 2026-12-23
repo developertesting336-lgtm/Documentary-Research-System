@@ -54,24 +54,41 @@ function CinematicPreviewPlayer({
   const progress = Math.min(100, (elapsed / durationSeconds) * 100);
   const secondsLeft = Math.max(0, Math.ceil(durationSeconds - elapsed));
 
-  // Auto-play Gemini voiceover audio when mounted
+  // Auto-play Gemini WAV audio, or fall back to browser Web Speech narration
   useEffect(() => {
     const audioEl = audioRef.current;
-    if (!audioEl || !preview?.audioUrl) return;
+    if (preview?.audioUrl && audioEl) {
+      audioEl.currentTime = 0;
+      audioEl
+        .play()
+        .then(() => {
+          setIsPlaying(true);
+          setIsMuted(false);
+        })
+        .catch(() => {
+          audioEl.muted = true;
+          setIsMuted(true);
+          audioEl.play().catch(() => {});
+        });
+      return undefined;
+    }
 
-    audioEl.currentTime = 0;
-    audioEl
-      .play()
-      .then(() => {
-        setIsPlaying(true);
-        setIsMuted(false);
-      })
-      .catch(() => {
-        audioEl.muted = true;
-        setIsMuted(true);
-        audioEl.play().catch(() => {});
-      });
-  }, [preview?.audioUrl]);
+    const text = preview?.previewNarration || activeScene?.narration || "";
+    if (!text || typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return undefined;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.96;
+    utterance.pitch = 0.95;
+    utterance.volume = isMuted ? 0 : 1;
+    window.speechSynthesis.speak(utterance);
+
+    return () => {
+      window.speechSynthesis.cancel();
+    };
+  }, [preview?.audioUrl, preview?.previewNarration, activeScene?.narration, isMuted]);
 
   // Smooth playback clock capped at 15 seconds (until unlocked)
   useEffect(() => {
@@ -85,6 +102,9 @@ function CinematicPreviewPlayer({
         const next = prev + 0.1;
         if (!unlocked && next >= durationSeconds) {
           audioRef.current?.pause();
+          if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+          }
           setIsPlaying(false);
           onLimitReached?.();
           return durationSeconds;
@@ -102,6 +122,9 @@ function CinematicPreviewPlayer({
     const audioEl = audioRef.current;
     if (isPlaying) {
       audioEl?.pause();
+      if (!preview?.audioUrl && typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.pause();
+      }
       setIsPlaying(false);
       return;
     }
@@ -112,6 +135,9 @@ function CinematicPreviewPlayer({
     }
 
     audioEl?.play().catch(() => {});
+    if (!preview?.audioUrl && typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.resume();
+    }
     setIsPlaying(true);
   }
 
@@ -134,6 +160,16 @@ function CinematicPreviewPlayer({
     if (audioEl) {
       audioEl.currentTime = 0;
       audioEl.play().catch(() => {});
+    } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const text = preview?.previewNarration || activeScene?.narration || "";
+      if (text) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 0.96;
+        utterance.pitch = 0.95;
+        utterance.volume = isMuted ? 0 : 1;
+        window.speechSynthesis.speak(utterance);
+      }
     }
   }
 

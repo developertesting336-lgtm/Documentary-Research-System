@@ -60,55 +60,83 @@ function trimNarrationForPreview(text, maxWords = 38) {
   return words.slice(0, maxWords).join(" ").replace(/[,;:\s]+$/, "") + ".";
 }
 
-async function generateVoiceoverWav(apiKey, narrationText) {
-  const endpoint = `${GEMINI_API_BASE}/models/${encodeURIComponent(TTS_MODEL)}:generateContent`;
+const TTS_MODELS = [
+  process.env.GOOGLE_TTS_MODEL || "gemini-2.5-flash-preview-tts",
+  "gemini-3.1-flash-tts-preview",
+  "gemini-3.8-flash-lite-tts",
+  "gemini-3.8-flash-tts",
+  "gemini-2.5-pro-preview-tts",
+].filter((model, index, arr) => Boolean(model) && arr.indexOf(model) === index);
 
-  const response = await axios.post(
-    endpoint,
-    {
-      contents: [
+async function generateVoiceoverWav(apiKey, narrationText) {
+  let lastError = null;
+
+  for (const modelName of TTS_MODELS) {
+    const endpoint = `${GEMINI_API_BASE}/models/${encodeURIComponent(modelName)}:generateContent`;
+
+    try {
+      const response = await axios.post(
+        endpoint,
         {
-          parts: [
+          contents: [
             {
-              text: `Read this documentary opening narration in a calm, cinematic, authoritative narrator tone:\n\n${narrationText}`,
+              parts: [
+                {
+                  text: `Read this documentary opening narration in a calm, cinematic, authoritative narrator tone:\n\n${narrationText}`,
+                },
+              ],
             },
           ],
-        },
-      ],
-      generationConfig: {
-        responseModalities: ["AUDIO"],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: {
-              voiceName: DEFAULT_VOICE,
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName: DEFAULT_VOICE,
+                },
+              },
             },
           },
         },
-      },
-    },
-    {
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      timeout: 45000,
-    }
-  );
+        {
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          timeout: 45000,
+        }
+      );
 
-  const parts = response.data?.candidates?.[0]?.content?.parts || [];
-  const audioPart = parts.find((p) => p?.inlineData?.data);
-  if (!audioPart) {
-    throw new Error("Gemini TTS returned no audio data.");
+      const parts = response.data?.candidates?.[0]?.content?.parts || [];
+      const audioPart = parts.find((p) => p?.inlineData?.data);
+      if (!audioPart) {
+        lastError = new Error(`${modelName} returned no audio data.`);
+        continue;
+      }
+
+      const mime = audioPart.inlineData.mimeType || "audio/L16;rate=24000";
+      const rateMatch = /rate=(\d+)/i.exec(mime);
+      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+
+      const pcmBuffer = Buffer.from(audioPart.inlineData.data, "base64");
+      const wavBuffer = pcm16ToWavBuffer(pcmBuffer, sampleRate, 1);
+
+      return {
+        audioUrl: `data:audio/wav;base64,${wavBuffer.toString("base64")}`,
+        ttsModel: modelName,
+      };
+    } catch (error) {
+      lastError = error;
+      const status = error.response?.status;
+      // Try next TTS model on quota/rate-limit or model-not-found errors
+      if (status === 429 || status === 404 || status === 503) {
+        continue;
+      }
+      throw error;
+    }
   }
 
-  const mime = audioPart.inlineData.mimeType || "audio/L16;rate=24000";
-  const rateMatch = /rate=(\d+)/i.exec(mime);
-  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
-
-  const pcmBuffer = Buffer.from(audioPart.inlineData.data, "base64");
-  const wavBuffer = pcm16ToWavBuffer(pcmBuffer, sampleRate, 1);
-
-  return `data:audio/wav;base64,${wavBuffer.toString("base64")}`;
+  throw lastError || new Error("All Gemini TTS models are currently unavailable.");
 }
 
 async function tryGenerateSceneImage(apiKey, prompt) {
@@ -177,12 +205,18 @@ async function startVideoGeneration({
     tryGenerateSceneImage(apiKey, `${title}. ${visualPrompt}`),
   ]);
 
-  const audioUrl =
+  const audioResultValue =
     audioResult.status === "fulfilled" ? audioResult.value : null;
+  const audioUrl = audioResultValue?.audioUrl || null;
+  const usedTtsModel = audioResultValue?.ttsModel || TTS_MODEL;
   const generatedImage =
     imageResult.status === "fulfilled" ? imageResult.value : null;
 
-  if (!audioUrl && !generatedImage) {
+  const isQuotaError = audioResult.reason?.response?.status === 429;
+
+  // If Google TTS hit Free Tier daily quota across all models, return a graceful
+  // browser-narrated cinematic preview instead of failing with a 429 error.
+  if (!audioUrl && !generatedImage && !isQuotaError) {
     const errMessage =
       audioResult.reason?.response?.data?.error?.message ||
       audioResult.reason?.message ||
@@ -216,10 +250,10 @@ async function startVideoGeneration({
     status: "completed",
     mode: "gemini-cinematic",
     model: {
-      tts: TTS_MODEL,
+      tts: audioUrl ? usedTtsModel : "browser-speech-fallback",
       image: generatedImage ? IMAGE_MODEL : null,
     },
-    voiceName: DEFAULT_VOICE,
+    voiceName: audioUrl ? DEFAULT_VOICE : "Browser Voice",
     previewDurationSeconds: PREVIEW_DURATION_SECONDS,
     title,
     previewNarration,
@@ -228,7 +262,9 @@ async function startVideoGeneration({
     scenes: previewScenes,
     imageNotice: generatedImage
       ? null
-      : "Generated with live Gemini AI voiceover + animated cinema visuals.",
+      : audioUrl
+        ? "Generated with live AI voiceover + animated cinema visuals."
+        : "Using instant voiceover preview while daily cloud quota resets.",
   };
 }
 

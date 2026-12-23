@@ -114,7 +114,10 @@ function ScriptPreview({
         scenes: sceneOne ? [sceneOne] : [],
       });
 
-      if (result?.mode === "gemini-cinematic" && (result.audioUrl || result.images?.length)) {
+      if (
+        result?.mode === "gemini-cinematic" &&
+        (result.audioUrl || result.images?.length || result.previewNarration)
+      ) {
         setGeminiPreview(result);
         setGeneratedForScriptKey(scriptKey);
       } else {
