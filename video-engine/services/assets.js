@@ -16,28 +16,16 @@ function listFiles(subdir, extensions) {
 }
 
 /**
- * Discovers local assets inside video-engine/public/{images,videos,audio}
- * and optionally attaches matching scene files (e.g. scene-1.jpg, scene-1.wav).
+ * Fully procedural asset binder: attaches ONLY generated local audio files.
+ * Zero external images, photographs, or stock media are ever attached.
  */
 function attachLocalAssets(script) {
-  const images = listFiles("images", [".png", ".jpg", ".jpeg", ".webp"]);
-  const videos = listFiles("videos", [".mp4", ".webm", ".mov"]);
   const audios = listFiles("audio", [".mp3", ".wav", ".m4a", ".ogg"]);
-
   const scenes = Array.isArray(script?.scenes) ? script.scenes : [];
 
   const enrichedScenes = scenes.map((scene, index) => {
     const num = scene.scene_number || index + 1;
     const prefix = `scene-${num}`;
-
-    const matchedImage =
-      scene.image_file ||
-      images.find((file) => file.toLowerCase().startsWith(prefix)) ||
-      null;
-    const matchedVideo =
-      scene.video_file ||
-      videos.find((file) => file.toLowerCase().startsWith(prefix)) ||
-      null;
     const matchedAudio =
       scene.audio_file ||
       audios.find((file) => file.toLowerCase().startsWith(prefix)) ||
@@ -45,8 +33,8 @@ function attachLocalAssets(script) {
 
     return {
       ...scene,
-      image_file: matchedImage,
-      video_file: matchedVideo,
+      image_file: null,
+      video_file: null,
       audio_file: matchedAudio,
     };
   });
@@ -55,9 +43,10 @@ function attachLocalAssets(script) {
     ...script,
     scenes: enrichedScenes,
     _assetsSummary: {
-      imagesFound: images.length,
-      videosFound: videos.length,
+      imagesFound: 0,
+      videosFound: 0,
       audiosFound: audios.length,
+      proceduralOnly: true,
     },
   };
 }

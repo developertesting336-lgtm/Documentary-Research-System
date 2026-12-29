@@ -45,6 +45,7 @@ function normalizeScriptPayload(payload = {}) {
     title: String(payload.title || "Documentary").trim(),
     duration_seconds:
       Number(payload.duration_seconds || payload.durationSeconds) || 0,
+    ...(payload.video_seed ? { video_seed: String(payload.video_seed) } : {}),
     scenes: normalizedScenes,
   };
 }

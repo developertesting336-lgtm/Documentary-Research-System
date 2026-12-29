@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { AlertTriangle, ArrowUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, ArrowUp, RotateCcw } from "lucide-react";
 import Navbar from "./components/Navbar";
 import ScriptForm from "./components/ScriptForm";
 import Loader from "./components/Loader";
@@ -7,11 +7,12 @@ import ScriptPreview from "./components/ScriptPreview";
 import HowItWorks from "./components/HowItWorks";
 import FeaturesSection from "./components/FeaturesSection";
 import VideoStudioSection from "./components/VideoStudioSection";
-import { generateScriptFromUrl } from "./services/scriptApi";
+import { generateDocumentary } from "./services/scriptApi";
 
 const EXAMPLE_DRAFT = {
   id: "example-draft",
   isExample: true,
+  inputType: "url",
   title: "Behind the Storefront",
   sourceUrl: "https://baselineitdevelopment.com",
   domain: "baselineitdevelopment.com",
@@ -20,6 +21,7 @@ const EXAMPLE_DRAFT = {
   generatedAt: new Date().toISOString(),
   estimatedDuration: "03:00",
   wordCount: 385,
+  validationPassed: true,
   scenes: [
     {
       sceneNumber: 1,
@@ -80,32 +82,101 @@ function App() {
   const [script, setScript] = useState(EXAMPLE_DRAFT);
   const [activeTab, setActiveTab] = useState("scenes");
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingStage, setLoadingStage] = useState("");
+  const [lastSubmittedInput, setLastSubmittedInput] = useState("");
   const [error, setError] = useState("");
-  const urlInputRef = useRef(null);
+  const [resetVersion, setResetVersion] = useState(0);
 
-  async function handleGenerate(url) {
-    setActiveTab("scenes");
+  const inputRef = useRef(null);
+  const abortRef = useRef(null);
+  const requestIdRef = useRef(0);
+  const inFlightRef = useRef(false);
+
+  // Cancel any active polling/requests on unmount
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      inFlightRef.current = false;
+    };
+  }, []);
+
+  async function handleGenerate(rawInput) {
+    // Prevent duplicate concurrent submissions
+    if (inFlightRef.current) return;
+
+    const cleanedInput = String(rawInput || "").trim();
+    if (!cleanedInput) {
+      setError("Please enter a name, topic, or website URL.");
+      return;
+    }
+
+    // Abort any lingering previous request
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const currentRequestId = requestIdRef.current + 1;
+    requestIdRef.current = currentRequestId;
+    inFlightRef.current = true;
+
+    // Immediately reset previous script, example draft, errors, tab, and video state
+    setScript(null);
     setError("");
+    setActiveTab("scenes");
+    setLoadingStage("");
+    setLastSubmittedInput(cleanedInput);
+    setResetVersion((v) => v + 1);
     setIsLoading(true);
 
     try {
-      const result = await generateScriptFromUrl(url);
+      const result = await generateDocumentary({
+        input: cleanedInput,
+        signal: controller.signal,
+        onStatus: ({ stage }) => {
+          if (requestIdRef.current !== currentRequestId) return;
+          if (stage) setLoadingStage(stage);
+        },
+      });
+
+      // Ignore stale responses
+      if (requestIdRef.current !== currentRequestId || controller.signal.aborted) {
+        return;
+      }
+
       setScript({ ...result, isExample: false });
       setActiveTab("scenes");
       document
         .getElementById("studio")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
+      if (
+        requestIdRef.current !== currentRequestId ||
+        err?.isCancelled ||
+        err?.name === "AbortError"
+      ) {
+        return;
+      }
+
+      setScript(null);
       setActiveTab("scenes");
       const message =
-        err?.response?.data?.error ||
         err?.response?.data?.message ||
+        err?.response?.data?.error ||
         err?.message ||
         "Unable to generate script. Make sure the workflow server is reachable.";
       setError(message);
     } finally {
-      setIsLoading(false);
+      if (requestIdRef.current === currentRequestId) {
+        inFlightRef.current = false;
+        setIsLoading(false);
+        setLoadingStage("");
+      }
     }
+  }
+
+  function handleRetry() {
+    if (!lastSubmittedInput || isLoading) return;
+    handleGenerate(lastSubmittedInput);
   }
 
   function handleNavigate(actionType) {
@@ -113,7 +184,7 @@ function App() {
       document
         .getElementById("generator")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
-      setTimeout(() => urlInputRef.current?.focus(), 350);
+      setTimeout(() => inputRef.current?.focus(), 350);
       return;
     }
 
@@ -134,38 +205,53 @@ function App() {
         <ScriptForm
           onGenerate={handleGenerate}
           isLoading={isLoading}
-          inputRef={urlInputRef}
+          inputRef={inputRef}
         />
 
         {error && (
           <div
             role="alert"
-            className="animate-fade-in flex items-start gap-3 rounded-2xl border border-[#efc4bc] bg-[#fdf2f0] p-4 text-sm text-[#8a2c22]"
+            className="animate-fade-in flex flex-col justify-between gap-3 rounded-2xl border border-[#efc4bc] bg-[#fdf2f0] p-4 text-sm text-[#8a2c22] sm:flex-row sm:items-center"
           >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#c93f30]" />
-            <div>
-              <p className="font-semibold">Could not generate script</p>
-              <p className="mt-0.5 text-xs text-[#9c3b30]">{error}</p>
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#c93f30]" />
+              <div>
+                <p className="font-semibold">Could not generate script</p>
+                <p className="mt-0.5 text-xs text-[#9c3b30]">{error}</p>
+              </div>
             </div>
+
+            {lastSubmittedInput && !isLoading && (
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#e3aca2] bg-white px-3.5 py-2 text-xs font-semibold text-[#8a2c22] transition hover:bg-[#fae6e2]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </button>
+            )}
           </div>
         )}
 
         {isLoading ? (
-          <Loader />
+          <Loader stage={loadingStage} inputLabel={lastSubmittedInput} />
         ) : (
-          <ScriptPreview
-            key={`${script?.id || ""}|${script?.sourceUrl || ""}|${script?.title || ""}`}
-            script={script}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            isLoading={isLoading}
-            hasError={Boolean(error)}
-          />
+          script && (
+            <ScriptPreview
+              key={`${resetVersion}|${script?.id || ""}|${script?.sourceUrl || ""}|${script?.topic || ""}|${script?.title || ""}`}
+              script={script}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              isLoading={isLoading}
+              hasError={Boolean(error)}
+            />
+          )
         )}
 
         <HowItWorks onNavigate={handleNavigate} />
 
-        <VideoStudioSection script={script} />
+        <VideoStudioSection key={`video-studio-${resetVersion}`} script={script} />
 
         <FeaturesSection onNavigate={handleNavigate} />
       </main>
@@ -177,8 +263,8 @@ function App() {
               Framewrite — AI Documentary Studio
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Automated website research, scene-by-scene scripting &amp;
-              production export.
+              Automated topic &amp; website research, scene-by-scene scripting
+              &amp; production export.
             </p>
           </div>
 

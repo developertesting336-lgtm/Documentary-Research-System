@@ -1,4 +1,4 @@
-// Vercel Node function. Proxies POST /workflow/generate-script -> n8n webhook.
+// Vercel Node function. Proxies legacy synchronous POST /workflow/generate-script -> n8n webhook.
 export default async function handler(req, res) {
   const startedAt = Date.now();
   res.setHeader("Cache-Control", "private, no-store");
@@ -43,32 +43,52 @@ export default async function handler(req, res) {
   } catch {
     return fail(
       503,
-      "Configure WORKFLOW_API_URL and WORKFLOW_API_KEY on Vercel and redeploy."
+      "Configure WORKFLOW_API_URL and WORKFLOW_API_KEY on the server."
     );
   }
 
-  let url;
-  try {
-    const value = req.body?.url;
-    if (typeof value !== "string" || value.length > 2048) throw Error();
-    url = new URL(value);
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      url.port ||
-      !/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(url.hostname) ||
-      /\.(local|localhost|internal|home|lan|test)$/i.test(url.hostname)
-    ) {
-      throw Error();
+  const { url: rawUrl, topic: rawTopic, jobId } = req.body || {};
+  const payload = {};
+
+  if (typeof jobId === "string" && jobId.trim()) {
+    if (!/^[a-f0-9]{32}$/i.test(jobId.trim())) {
+      return fail(400, "jobId must be a 32-character hex string.");
     }
-    url.hash = "";
-  } catch {
-    return fail(400, "Enter a public HTTPS website URL.");
+    payload.jobId = jobId.trim().toLowerCase();
+  }
+
+  if (typeof rawUrl === "string" && rawUrl.trim()) {
+    try {
+      const value = rawUrl.trim();
+      if (value.length > 2048) throw Error();
+      const url = new URL(value);
+      if (
+        url.protocol !== "https:" ||
+        url.username ||
+        url.password ||
+        url.port ||
+        !/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(url.hostname) ||
+        /\.(local|localhost|internal|home|lan|test)$/i.test(url.hostname)
+      ) {
+        throw Error();
+      }
+      url.hash = "";
+      payload.url = url.href;
+    } catch {
+      return fail(400, "Enter a public HTTPS website URL.");
+    }
+  } else if (typeof rawTopic === "string" && rawTopic.trim()) {
+    const cleaned = rawTopic.trim();
+    if (cleaned.length > 2048) {
+      return fail(400, "Topic must be under 2048 characters.");
+    }
+    payload.topic = cleaned;
+  } else {
+    return fail(400, "Provide either a topic or a public HTTPS website URL.");
   }
 
   console.log(
-    `[api/generate-script] -> POST ${endpoint.origin}${endpoint.pathname} (url=${url.hostname})`
+    `[api/generate-script] -> POST ${endpoint.origin}${endpoint.pathname} (mode=${payload.url ? "url" : "topic"})`
   );
 
   try {
@@ -81,43 +101,58 @@ export default async function handler(req, res) {
         "x-api-key": key,
         "ngrok-skip-browser-warning": "true",
       },
-      body: JSON.stringify({ url: url.href }),
+      body: JSON.stringify(payload),
     });
 
     console.log(
       `[api/generate-script] <- upstream HTTP ${upstream.status} (${Date.now() - startedAt}ms)`
     );
 
-    if (!upstream.ok) {
-      if ([401, 403].includes(upstream.status)) {
-        return fail(502, "Workflow access denied. Check server credentials.");
+    const text = await upstream.text();
+    let body = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      if (upstream.ok) {
+        return fail(502, "Invalid JSON response received from the workflow.");
       }
-      if (upstream.status === 429) {
-        return fail(429, "Workflow is busy. Please wait.");
-      }
-      if (upstream.status === 503) {
-        return fail(503, "Workflow unavailable. Try later.");
-      }
-      if (upstream.status === 504) {
-        return fail(504, "Workflow timed out upstream. Check n8n Executions.");
-      }
-      return fail(502, "Workflow HTTP " + upstream.status + ". Check n8n Executions.");
     }
 
-    const body = await upstream.json();
+    if (!upstream.ok) {
+      const upstreamMsg = body?.message || body?.error || "";
+      if ([401, 403].includes(upstream.status)) {
+        return fail(upstream.status, upstreamMsg || "Workflow access denied. Check server credentials.");
+      }
+      if (upstream.status === 402) {
+        return fail(402, upstreamMsg || "Hosting or billing restriction encountered (HTTP 402).");
+      }
+      if (upstream.status === 429) {
+        return fail(429, upstreamMsg || "Workflow is busy. Please wait.");
+      }
+      if (upstream.status === 503) {
+        return fail(503, upstreamMsg || "Workflow unavailable. Try later.");
+      }
+      if (upstream.status === 504) {
+        return fail(504, upstreamMsg || "Workflow timed out upstream.");
+      }
+      return fail(502, upstreamMsg || "Workflow HTTP " + upstream.status + ".");
+    }
+
     const data = Array.isArray(body) ? body[0] : body;
-    if (
-      !data ||
-      data.success === false ||
-      !(data.script || data.data?.script || Array.isArray(data.scenes))
-    ) {
+    if (!data || typeof data !== "object") {
+      return fail(502, "Empty response received from the workflow.");
+    }
+    if (data.success === false) {
+      return fail(422, data.message || data.error || "Documentary generation failed.");
+    }
+    if (!(data.script || data.data?.script || Array.isArray(data.scenes))) {
       return fail(502, "Expected Final Documentary Output from n8n.");
     }
 
     return res.status(200).json(data);
   } catch (e) {
     if (e.name === "TimeoutError") {
-      return fail(504, "Timed out after 120s. Check n8n Executions before resubmitting.");
+      return fail(504, "Timed out after 120s. Use async polling for longer jobs.");
     }
     return fail(502, "Check the HTTPS proxy, webhook and JSON response.");
   }

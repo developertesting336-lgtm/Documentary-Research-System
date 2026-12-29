@@ -61,26 +61,33 @@ function extractScrapedFields(script) {
       ? raw.paragraphs.filter((p) => typeof p === "string" && p.trim())
       : [];
 
-  const links = Array.isArray(nested.links)
-    ? nested.links
-        .map((l) =>
-          typeof l === "string"
-            ? { text: l, href: l }
-            : { text: l?.text || l?.href || "", href: l?.href || l?.url || "" }
-        )
-        .filter((l) => l.href)
-    : Array.isArray(raw.links)
-      ? raw.links
+  const links = Array.isArray(script?.researchSources) && script.researchSources.length > 0
+    ? script.researchSources
+        .filter((s) => s.url)
+        .map((s) => ({
+          text: s.title || s.url,
+          href: s.url,
+        }))
+    : Array.isArray(nested.links)
+      ? nested.links
           .map((l) =>
             typeof l === "string"
               ? { text: l, href: l }
-              : {
-                  text: l?.text || l?.href || "",
-                  href: l?.href || l?.url || "",
-                }
+              : { text: l?.text || l?.href || "", href: l?.href || l?.url || "" }
           )
           .filter((l) => l.href)
-      : [];
+      : Array.isArray(raw.links)
+        ? raw.links
+            .map((l) =>
+              typeof l === "string"
+                ? { text: l, href: l }
+                : {
+                    text: l?.text || l?.href || "",
+                    href: l?.href || l?.url || "",
+                  }
+            )
+            .filter((l) => l.href)
+        : [];
 
   const sourceRefs = (script?.scenes || [])
     .flatMap((scene) =>
@@ -172,9 +179,14 @@ function ScrapedDataSection({ script }) {
     }
   }
 
+  const isTopicMode = script?.inputType === "topic" && !script?.sourceUrl;
+
   const metadataItems = [
-    { label: "Source URL", value: script?.sourceUrl || "—" },
-    { label: "Domain", value: script?.domain || "—" },
+    ...(script?.topic
+      ? [{ label: "Topic", value: script.topic }]
+      : []),
+    { label: "Source URL", value: script?.sourceUrl || "N/A (topic-based research)" },
+    { label: "Domain", value: script?.domain || "Multi-source web research" },
     { label: "Pipeline", value: script?.method || "Example draft" },
     { label: "Status", value: script?.status || (script?.isExample ? "example" : "generated") },
     { label: "Language", value: script?.language || "English" },
@@ -191,10 +203,10 @@ function ScrapedDataSection({ script }) {
         <div className="flex flex-col justify-between gap-3 border-b border-border-warm pb-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-terracotta">
-              Research Source
+              {isTopicMode ? "Topic Research Source" : "Research Source"}
             </p>
             <h3 className="mt-1 font-serif text-xl text-ink sm:text-2xl">
-              Scraped Website Data
+              {isTopicMode ? "Research Data & Sources" : "Scraped Website Data"}
             </h3>
           </div>
 

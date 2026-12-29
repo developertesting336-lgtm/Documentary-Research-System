@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   Clock,
   Database,
   Download,
+  ExternalLink,
   FileText,
   LayoutGrid,
   Link2,
   Loader2,
   Mic,
+  Search,
   Sparkles,
 } from "lucide-react";
 import ExportButtons from "./ExportButtons";
@@ -44,7 +47,7 @@ const TABS = [
   { id: "scenes", label: "Scenes", icon: LayoutGrid },
   { id: "full", label: "Full script", icon: FileText },
   { id: "narration", label: "Narration", icon: Mic },
-  { id: "scraped", label: "Scraped data", icon: Database },
+  { id: "scraped", label: "Research data", icon: Database },
 ];
 
 function ScriptPreview({
@@ -63,8 +66,11 @@ function ScriptPreview({
   const [renderedVideoUrl, setRenderedVideoUrl] = useState("");
   const [generatedForScriptKey, setGeneratedForScriptKey] = useState(null);
 
+  const videoRef = useRef(null);
+  const isMountedRef = useRef(true);
+
   const scriptKey = script
-    ? `${script.id || ""}|${script.sourceUrl || ""}|${script.title || ""}`
+    ? `${script.id || ""}|${script.sourceUrl || ""}|${script.topic || ""}|${script.title || ""}`
     : "";
   const hasVideoForCurrentScript =
     Boolean(scriptKey) &&
@@ -72,6 +78,22 @@ function ScriptPreview({
     Boolean(renderedVideoUrl);
 
   useEffect(() => {
+    isMountedRef.current = true;
+    const videoEl = videoRef.current;
+    return () => {
+      isMountedRef.current = false;
+      if (videoEl) {
+        videoEl.pause();
+        videoEl.removeAttribute("src");
+        videoEl.load();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.pause();
+    }
     setSelectedIndex(0);
     setRenderedVideoUrl("");
     setRenderProgress(0);
@@ -88,6 +110,13 @@ function ScriptPreview({
   const scenes = withTimeRanges(script.scenes || []);
   const safeIndex = Math.min(selectedIndex, Math.max(scenes.length - 1, 0));
   const activeScene = scenes[safeIndex];
+  const isTopicMode = script.inputType === "topic" && !script.sourceUrl;
+  const warnings = Array.isArray(script.warnings) ? script.warnings : [];
+  const showManualReview =
+    !script.isExample && script.validationPassed === false;
+  const researchSources = Array.isArray(script.researchSources)
+    ? script.researchSources
+    : [];
 
   async function handleGenerateFullVideo() {
     if (hasVideoForCurrentScript) {
@@ -111,10 +140,12 @@ function ScriptPreview({
       const jobId = start.jobId;
       let completedUrl = "";
 
-      // Poll up to ~30 minutes (360 x 5s) so long multi-minute renders never falsely time out
       for (let attempt = 0; attempt < 360; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 5000));
+        if (!isMountedRef.current) return;
+
         const status = await getLocalVideoRenderStatus(jobId);
+        if (!isMountedRef.current) return;
 
         if (typeof status?.progress === "number") {
           setRenderProgress(status.progress);
@@ -136,19 +167,25 @@ function ScriptPreview({
         throw new Error("Render timed out. Check backend logs.");
       }
 
-      setRenderedVideoUrl(completedUrl);
-      setGeneratedForScriptKey(scriptKey);
-      setRenderProgress(100);
-      setRenderStage("Video ready!");
+      if (isMountedRef.current) {
+        setRenderedVideoUrl(completedUrl);
+        setGeneratedForScriptKey(scriptKey);
+        setRenderProgress(100);
+        setRenderStage("Video ready!");
+      }
     } catch (err) {
-      setRenderedVideoUrl("");
-      setVideoError(
-        err?.response?.data?.error ||
-          err?.message ||
-          "Could not render video. Make sure the local backend is running on port 5000."
-      );
+      if (isMountedRef.current) {
+        setRenderedVideoUrl("");
+        setVideoError(
+          err?.response?.data?.error ||
+            err?.message ||
+            "Could not render video. Make sure the local backend is running on port 5000."
+        );
+      }
     } finally {
-      setIsGeneratingVideo(false);
+      if (isMountedRef.current) {
+        setIsGeneratingVideo(false);
+      }
     }
   }
 
@@ -169,20 +206,37 @@ function ScriptPreview({
               {script.title}
             </h2>
             <span className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-700">
-              {script.isExample ? "Example draft" : "AI Generated"}
+              {script.isExample
+                ? "Example draft"
+                : isTopicMode
+                  ? "Topic Generated"
+                  : "AI Generated"}
             </span>
+            {showManualReview && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">
+                <AlertTriangle className="h-3 w-3" />
+                <span>Manual review needed</span>
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 sm:gap-x-6 sm:text-[13px]">
-            <a
-              href={script.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-w-0 max-w-full items-center gap-1.5 transition hover:text-indigo-600"
-            >
-              <Link2 className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-              <span className="truncate font-medium">{script.domain}</span>
-            </a>
+            {script.sourceUrl ? (
+              <a
+                href={script.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-w-0 max-w-full items-center gap-1.5 transition hover:text-indigo-600"
+              >
+                <Link2 className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                <span className="truncate font-medium">{script.domain || script.sourceUrl}</span>
+              </a>
+            ) : script.topic ? (
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                <Search className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                <span className="truncate font-medium">Topic: {script.topic}</span>
+              </span>
+            ) : null}
 
             <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums">
               <Clock className="h-3.5 w-3.5 text-cyan-600" />
@@ -203,6 +257,53 @@ function ScriptPreview({
 
         <ExportButtons script={{ ...script, scenes }} />
       </div>
+
+      {/* Validation Warnings Banner */}
+      {warnings.length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-900">
+          <p className="mb-1.5 flex items-center gap-1.5 font-semibold">
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+            <span>Validation warnings</span>
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-amber-800">
+            {warnings.map((warning, idx) => (
+              <li key={idx}>
+                {typeof warning === "string"
+                  ? warning
+                  : warning?.message || JSON.stringify(warning)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Research Source Links (quick preview for topic & URL scripts) */}
+      {researchSources.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-slate-600">Sources:</span>
+          {researchSources.slice(0, 5).map((source, idx) =>
+            source.url ? (
+              <a
+                key={`${source.url}-${idx}`}
+                href={source.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex max-w-[260px] items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+              >
+                <span className="truncate">{source.title || source.url}</span>
+                <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+              </a>
+            ) : (
+              <span
+                key={`${source.title}-${idx}`}
+                className="inline-flex max-w-[260px] items-center rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700"
+              >
+                <span className="truncate">{source.title}</span>
+              </span>
+            )
+          )}
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="no-scrollbar flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
@@ -362,14 +463,14 @@ function ScriptPreview({
         </div>
       )}
 
-      {/* Scraped Data Tab */}
+      {/* Research / Scraped Data Tab */}
       {activeTab === "scraped" && (
         <div className="animate-fade-in">
           <ScrapedDataSection script={script} />
         </div>
       )}
 
-      {/* 15s AI Video Generation View */}
+      {/* Full Local MP4 Video View */}
       {activeTab === "video" && !isLoading && !hasError && (
         <div className="animate-fade-in overflow-hidden rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm sm:p-5 lg:p-6">
           <div className="mb-4 flex flex-col justify-between gap-3 border-b border-slate-200 pb-3.5 md:flex-row md:items-center">
@@ -425,6 +526,7 @@ function ScriptPreview({
           ) : renderedVideoUrl ? (
             <div className="overflow-hidden rounded-2xl bg-[#060914] shadow-lg ring-1 ring-slate-900/15">
               <video
+                ref={videoRef}
                 controls
                 playsInline
                 preload="metadata"

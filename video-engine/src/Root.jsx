@@ -1,6 +1,6 @@
 import React from "react";
 import { Composition } from "remotion";
-import { Documentary, computeSceneFrames } from "./Documentary";
+import { Documentary, computeSceneFrames, getIntroFrames } from "./Documentary";
 import defaultScript from "../input/script.json";
 
 const DEFAULT_FPS = 30;
@@ -23,10 +23,10 @@ export function RemotionRoot() {
         calculateMetadata={({ props }) => {
           const script = props?.script || defaultScript;
           const timeline = computeSceneFrames(script, DEFAULT_FPS);
-          const totalFrames = timeline.reduce(
-            (sum, entry) => sum + entry.durationInFrames,
-            0
-          );
+          const introFrames = getIntroFrames(script, DEFAULT_FPS);
+          const totalFrames =
+            introFrames +
+            timeline.reduce((sum, entry) => sum + entry.durationInFrames, 0);
 
           return {
             durationInFrames: Math.max(DEFAULT_FPS, totalFrames),

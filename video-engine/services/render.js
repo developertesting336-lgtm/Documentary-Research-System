@@ -8,6 +8,13 @@ const {
   clearGeneratedVoiceovers,
   generateLocalVoiceoverForScene,
 } = require("./voiceover");
+const { enrichScriptWithGoogleAI } = require("./aiElements");
+const { BackgroundAnimationManager } = require("../src/animations/background/BackgroundAnimationManager");
+const { generateVideoSeed } = require("../src/animations/background/SeededRandom");
+const { normalizeTopic } = require("../src/animations/background/NarrationEffectMapper");
+const { createIsolatedSceneContext } = require("../src/animations/identity/SceneContextManager");
+const { generateUniqueVisualIdentity } = require("../src/animations/identity/VisualIdentityGenerator");
+const { validateSceneStatistics } = require("../src/animations/identity/StatisticsValidator");
 
 const ENGINE_ROOT = path.resolve(__dirname, "..");
 
@@ -17,8 +24,10 @@ function parseArgs(argv) {
     output: process.env.VIDEO_OUTPUT_PATH || "output/test-documentary.mp4",
     composition: "Documentary",
     voiceover: process.env.ENABLE_LOCAL_VOICEOVER === "true",
+    presenterMode: process.env.PRESENTER_MODE || "disabled",
     syncDurations: true,
-    fullHd: false,
+    resolution: process.env.VIDEO_RESOLUTION || "720p",
+    seed: null,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -36,8 +45,24 @@ function parseArgs(argv) {
       args.voiceover = true;
     } else if (token === "--no-sync") {
       args.syncDurations = false;
+    } else if (token === "--no-images") {
+      // Images are permanently disabled in fully procedural 3D mode
+    } else if (token === "--presenter") {
+      args.presenterMode = "enabled";
+    } else if (token === "--no-presenter") {
+      args.presenterMode = "disabled";
     } else if (token === "--1080p") {
-      args.fullHd = true;
+      args.resolution = "1080p";
+    } else if (token === "--seed" && argv[i + 1]) {
+      args.seed = argv[i + 1];
+      i += 1;
+    } else if (token === "--720p") {
+      args.resolution = "720p";
+    } else if (token === "--540p") {
+      args.resolution = "540p";
+    } else if (token === "--resolution" && argv[i + 1]) {
+      args.resolution = String(argv[i + 1]).toLowerCase();
+      i += 1;
     }
   }
 
@@ -58,8 +83,58 @@ async function main() {
     fs.mkdirSync(outputDir, { recursive: true });
   }
 
-  const rawScript = JSON.parse(fs.readFileSync(inputPath, "utf8"));
+  const loadedScript = JSON.parse(fs.readFileSync(inputPath, "utf8"));
+  const { jobId, script: rawScript } = createIsolatedSceneContext(loadedScript);
   const scenes = Array.isArray(rawScript.scenes) ? rawScript.scenes : [];
+
+  // Pick one random film-grade cinematic theme per video (keeps all scenes unified)
+  const THEME_IDS = [
+    "midnight-sapphire",
+    "nocturne-teal",
+    "obsidian-champagne",
+    "dusk-violet",
+    "nordic-slate",
+    "bordeaux-velvet",
+    "forest-mist",
+    "copper-dusk",
+  ];
+  if (!rawScript.theme_id) {
+    rawScript.theme_id =
+      THEME_IDS[Math.floor(Math.random() * THEME_IDS.length)];
+  }
+  console.log(`Video theme: ${rawScript.theme_id}`);
+
+  // Design bespoke animated visual elements per scene using Google Gemini API
+  console.log("Stage: Generating script-matched animated elements with Google API...");
+  const aiResult = await enrichScriptWithGoogleAI(rawScript);
+  if (aiResult.ok) {
+    console.log(
+      `AI elements ready: ${aiResult.enriched}/${scenes.length} scenes (model: ${aiResult.model}, biography theme: ${aiResult.themeName || rawScript.theme_id})`
+    );
+  } else {
+    console.log(
+      `AI elements fallback: using local script matcher (${aiResult.reason})`
+    );
+  }
+
+  // Fully procedural 3D mode: clear any leftover images and disable image pipeline
+  const imagesDir = path.join(ENGINE_ROOT, "public", "images");
+  if (fs.existsSync(imagesDir)) {
+    for (const file of fs.readdirSync(imagesDir)) {
+      if (/\.(png|jpg|jpeg|webp)$/i.test(file)) {
+        try {
+          fs.unlinkSync(path.join(imagesDir, file));
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+  scenes.forEach((s) => {
+    s.image_file = null;
+    s.presenter_mode = s.presenter_mode || args.presenterMode;
+  });
+  console.log("Mode: 100% Procedural Three.js + GSAP (0 external images, presenter=" + args.presenterMode + ")");
 
   // Optional free local Windows TTS voiceover + auto-synced scene durations
   if (args.voiceover && scenes.length > 0) {
@@ -72,29 +147,107 @@ async function main() {
       const vo = generateLocalVoiceoverForScene(scene, i);
       if (vo) {
         scene.audio_file = vo.filename;
-        if (args.syncDurations && vo.durationSeconds > 0) {
-          // Add 0.8s breathing pause after each scene's spoken narration
-          const padded = Math.ceil((vo.durationSeconds + 0.8) * 10) / 10;
-          scene.duration_seconds = Math.max(4, padded);
+        if (Array.isArray(vo.wordTimings) && vo.wordTimings.length > 0) {
+          scene.word_timings = vo.wordTimings;
         }
+        if (args.syncDurations && vo.durationSeconds > 0) {
+          // Tight 0.25s breathing room so narration flows smoothly without awkward gaps
+          const padded = Math.ceil((vo.durationSeconds + 0.25) * 100) / 100;
+          scene.duration_seconds = Math.max(2.5, padded);
+          scene.audio_duration_seconds = Number(vo.durationSeconds.toFixed(3));
+        }
+        const gap =
+          scene.duration_seconds && vo.durationSeconds > 0
+            ? scene.duration_seconds - vo.durationSeconds
+            : 0;
+        const gapNote =
+          gap > 0.7 ? ` [WARNING: ${gap.toFixed(2)}s gap]` : ` [gap ${gap.toFixed(2)}s]`;
+        const normNote = vo.loudnessNormalized ? " [loudnorm -16LUFS]" : "";
+        const syncNote = vo.wordTimings?.length ? ` [${vo.wordTimings.length} words synced]` : "";
         console.log(
-          `Voiceover progress: ${Math.round(((i + 1) / scenes.length) * 100)}% (Scene ${scene.scene_number || i + 1}: ${vo.durationSeconds.toFixed(1)}s)`
+          `Voiceover progress: ${Math.round(((i + 1) / scenes.length) * 100)}% (Scene ${scene.scene_number || i + 1}: ${vo.durationSeconds.toFixed(2)}s via ${vo.engine || "tts"}${gapNote}${normNote}${syncNote})`
         );
       }
       totalSyncedDuration += Number(scene.duration_seconds) || 10;
     }
 
     if (args.syncDurations) {
-      // Clear fixed override so scenes play at their exact audio-synced durations
-      rawScript.duration_seconds = Math.round(totalSyncedDuration);
+      // Exact total duration so Remotion never stretches/compresses scenes
+      rawScript.duration_seconds = Number(totalSyncedDuration.toFixed(2));
     }
   }
 
   const script = attachLocalAssets(rawScript);
 
+  // Plan unique, non-repetitive, seeded background animations per scene
+  const statsCheck = validateSceneStatistics(script);
+  if (!statsCheck.valid) {
+    console.warn(
+      `Statistics Validator: removed ${statsCheck.rejected.length} unverified stat(s) -> ${statsCheck.rejected.map((r) => `Scene ${r.scene}: ${r.stat}`).join(", ")}`
+    );
+  }
+
+  // Generate a measurably unique VisualIdentity validated against last 20 videos
+  const videoSeed = args.seed || rawScript.video_seed || generateVideoSeed();
+  rawScript.video_seed = videoSeed;
+  script.video_seed = videoSeed;
+
+  const detectedTopic = normalizeTopic(
+    `${rawScript.title || ""} ${rawScript.environment_type || ""} ${rawScript.scenes?.[0]?.section_title || ""}`
+  );
+  const visualIdentity = generateUniqueVisualIdentity({
+    topic: detectedTopic,
+    title: rawScript.title || "Documentary",
+    videoId: jobId,
+    seed: videoSeed,
+    recordHistory: true,
+  });
+  rawScript.visual_identity = visualIdentity;
+  rawScript.custom_palette = visualIdentity.palette;
+  rawScript.theme_id = visualIdentity.palette.id;
+  script.visual_identity = visualIdentity;
+  script.custom_palette = visualIdentity.palette;
+  script.theme_id = visualIdentity.palette.id;
+  console.log(
+    `VisualIdentity: style=${visualIdentity.visualStyle.name} | palette=${visualIdentity.palette.name} (${visualIdentity.palette.accent}) | intro=${visualIdentity.introStyle} | maxSim=${visualIdentity.similarityCheck.maxSimilarity} (fp=${visualIdentity.fingerprint.hash})`
+  );
+  const bgManager = new BackgroundAnimationManager({
+    seed: videoSeed,
+    qualityTier: process.env.GPU_QUALITY_TIER || "balanced",
+  });
+  const bgPlan = bgManager.planDocumentary(script);
+  script.scenes.forEach((s, idx) => {
+    s.bg_plan = bgPlan.scenes[idx];
+    s.video_seed = videoSeed;
+  });
+  console.log(
+    `Background plan: seed=${videoSeed} | unique=${bgPlan.validation.metrics.uniqueBehaviours}/${bgPlan.validation.metrics.totalScenes} | rotation=${bgPlan.validation.metrics.rotationSharePct}% | valid=${bgPlan.validation.valid}`
+  );
+  bgManager.buildReport(bgPlan).forEach((row) => {
+    console.log(
+      `  Scene ${row.scene} (${row.duration}): [${row.topic}/${row.intent}] ${row.behaviour} | cam=${row.camera} | beats=${row.beats} | ease=${row.easing}`
+    );
+  });
+
   console.log(`Loaded script: "${script.title}" (${script.scenes.length} scenes)`);
   console.log(
     `Local assets: ${script._assetsSummary.imagesFound} images, ${script._assetsSummary.videosFound} videos, ${script._assetsSummary.audiosFound} audio files`
+  );
+
+  // Automatic pre-export quality validation check
+  const qcIssues = [];
+  if (!script.scenes.length) qcIssues.push("No scenes present.");
+  script.scenes.forEach((s, idx) => {
+    const num = s.scene_number || idx + 1;
+    if (!String(s.narration || "").trim()) qcIssues.push(`Scene ${num}: missing narration`);
+    if (s.audio_duration_seconds && s.duration_seconds && s.duration_seconds < s.audio_duration_seconds) {
+      qcIssues.push(`Scene ${num}: duration (${s.duration_seconds}s) shorter than audio (${s.audio_duration_seconds}s)`);
+    }
+  });
+  console.log(
+    qcIssues.length === 0
+      ? `Quality Check: PASSED (env=${script.environment_type || "general"}, theme=${script.custom_palette?.name || script.theme_id}, scenes=${script.scenes.length})`
+      : `Quality Check: ${qcIssues.length} warning(s) -> ${qcIssues.join(" | ")}`
   );
 
   const entryPoint = path.join(ENGINE_ROOT, "src", "index.jsx");
@@ -119,16 +272,22 @@ async function main() {
     ).toFixed(1)}s)...`
   );
 
-  const concurrency = Math.max(2, Math.min(os.cpus().length - 1, 6));
-  const scale = args.fullHd ? 1 : 2 / 3; // Fast crisp 720p HD by default (1080p via --1080p)
+  const concurrency = Math.max(2, Math.min(os.cpus().length, 6));
+  const scale =
+    args.resolution === "540p"
+      ? 0.5
+      : args.resolution === "1080p"
+        ? 1
+        : 2 / 3; // Fast crisp 720p HD default (1080p via --1080p, 540p via --540p)
+  const renderStartedAt = Date.now();
   let lastLoggedPct = -1;
   await renderMedia({
     composition,
     serveUrl,
     codec: "h264",
     pixelFormat: "yuv420p",
-    jpegQuality: 84,
-    x264Preset: "veryfast",
+    jpegQuality: 74,
+    x264Preset: "ultrafast",
     scale,
     concurrency,
     outputLocation: outputPath,
@@ -143,9 +302,50 @@ async function main() {
   });
 
   const stats = fs.statSync(outputPath);
+  const renderDurationMs = Date.now() - renderStartedAt;
+
+  // Save structured JSON quality report next to the rendered MP4
+  const reportPath = outputPath.replace(/\.mp4$/i, "") + ".quality-report.json";
+  const qualityReport = {
+    jobId,
+    title: script.title,
+    seed: videoSeed,
+    resolution: args.resolution,
+    visualIdentity: {
+      style: visualIdentity.visualStyle.id,
+      palette: visualIdentity.palette.id,
+      introStyle: visualIdentity.introStyle,
+      fontFamily: visualIdentity.fontFamily,
+      alignment: visualIdentity.alignment,
+      fingerprint: visualIdentity.fingerprint.hash,
+      similarity: visualIdentity.similarityCheck,
+    },
+    statisticsValidation: statsCheck,
+    theme: script.custom_palette?.name || script.theme_id,
+    environment_type: script.environment_type || "general",
+    outputFile: path.basename(outputPath),
+    fileSizeMB: Number((stats.size / (1024 * 1024)).toFixed(2)),
+    renderDurationSeconds: Number((renderDurationMs / 1000).toFixed(1)),
+    validation: bgPlan.validation,
+    qualityCheckIssues: qcIssues,
+    scenes: script.scenes.map((s, idx) => ({
+      sceneNumber: s.scene_number || idx + 1,
+      durationSeconds: s.duration_seconds,
+      behaviour: s.bg_plan?.behaviour?.id || null,
+      family: s.bg_plan?.behaviour?.family || null,
+      cameraPath: s.bg_plan?.cameraPath?.id || null,
+      imageFile: s.image_file || null,
+      primaryStat: s.ai_elements?.primary_stat || null,
+      isYear: Boolean(s.ai_elements?.is_year),
+      wordTimingsCount: Array.isArray(s.word_timings) ? s.word_timings.length : 0,
+    })),
+  };
+  fs.writeFileSync(reportPath, JSON.stringify(qualityReport, null, 2), "utf8");
+
   console.log(
-    `Done! Rendered MP4: ${outputPath} (${(stats.size / (1024 * 1024)).toFixed(2)} MB)`
+    `Done! Rendered MP4: ${outputPath} (${(stats.size / (1024 * 1024)).toFixed(2)} MB) in ${(renderDurationMs / 1000).toFixed(1)}s`
   );
+  console.log(`Quality report saved: ${reportPath}`);
 }
 
 main().catch((error) => {

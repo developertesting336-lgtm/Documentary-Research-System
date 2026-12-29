@@ -1,12 +1,34 @@
-import { Loader2, Search, FileText, Film } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Clock, FileText, Loader2, Mic, RefreshCw, Search } from "lucide-react";
 
-const STEPS = [
-  { icon: Search, label: "Researching source website", color: "text-cyan-600 bg-cyan-50" },
-  { icon: FileText, label: "Extracting narrative structure", color: "text-indigo-600 bg-indigo-50" },
-  { icon: Film, label: "Drafting scene directions", color: "text-violet-600 bg-violet-50" },
+const STATUS_ITEMS = [
+  { icon: Search, label: "Researching your subject", color: "text-cyan-600 bg-cyan-50" },
+  { icon: FileText, label: "Preparing documentary script", color: "text-indigo-600 bg-indigo-50" },
+  { icon: Mic, label: "Generating scene-wise narration", color: "text-violet-600 bg-violet-50" },
+  { icon: RefreshCw, label: "Checking generation status", color: "text-emerald-600 bg-emerald-50" },
 ];
 
-function Loader() {
+function formatElapsed(totalSeconds) {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function Loader({ stage = "", inputLabel = "" }) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    const startedAt = Date.now();
+    const interval = setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const displayMessage =
+    stage ||
+    "Processing your documentary request asynchronously. Long research tasks can take a few minutes.";
+
   return (
     <section
       aria-live="polite"
@@ -19,29 +41,37 @@ function Loader() {
       <h3 className="font-serif text-xl font-medium text-slate-900 sm:text-2xl">
         Crafting your AI documentary script...
       </h3>
-      <p className="mx-auto mt-1.5 max-w-md text-xs text-slate-600 sm:text-sm">
-        Scraping the website and generating structured narration, visual cues,
-        and timing.
+
+      {inputLabel && (
+        <p className="mx-auto mt-1 max-w-xl truncate text-xs font-medium text-indigo-600 sm:text-sm">
+          {inputLabel}
+        </p>
+      )}
+
+      <p className="mx-auto mt-2 max-w-lg text-xs text-slate-600 sm:text-sm">
+        {displayMessage}
       </p>
 
-      <div className="mx-auto mt-6 grid max-w-3xl grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-3">
-        {STEPS.map((step, index) => {
-          const Icon = step.icon;
+      <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold tabular-nums text-slate-700">
+        <Clock className="h-3.5 w-3.5 text-indigo-600" />
+        <span>Elapsed: {formatElapsed(elapsedSeconds)}</span>
+      </div>
+
+      <div className="mx-auto mt-6 grid max-w-4xl grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 lg:grid-cols-4">
+        {STATUS_ITEMS.map((item) => {
+          const Icon = item.icon;
           return (
             <div
-              key={step.label}
+              key={item.label}
               className="flex flex-col items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-4"
             >
               <div
-                className={`flex h-9 w-9 items-center justify-center rounded-lg ${step.color}`}
+                className={`flex h-9 w-9 items-center justify-center rounded-lg ${item.color}`}
               >
                 <Icon className="h-4 w-4" />
               </div>
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-                Step {index + 1}
-              </span>
               <span className="text-xs font-medium text-slate-700">
-                {step.label}
+                {item.label}
               </span>
             </div>
           );

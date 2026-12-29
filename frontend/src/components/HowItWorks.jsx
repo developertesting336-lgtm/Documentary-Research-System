@@ -2,21 +2,21 @@ import {
   ArrowUpRight,
   Download,
   Globe,
-  Link2,
+  Search,
   Sparkles,
 } from "lucide-react";
 
 const STEPS = [
   {
     step: "01",
-    icon: Link2,
+    icon: Search,
     iconBg: "from-indigo-500 to-blue-500",
     glow: "group-hover:shadow-indigo-500/25",
     accentText: "text-indigo-600",
-    title: "Paste a website URL",
+    title: "Enter a topic or URL",
     description:
-      "Drop in any public HTTPS link—company sites, articles, or product pages. We validate and prepare the source automatically.",
-    actionLabel: "Go to URL input",
+      "Type any person, place, event, or subject in English or Hindi—or paste a public website URL. Framewrite detects the mode automatically.",
+    actionLabel: "Go to input",
     actionType: "focus-input",
   },
   {
@@ -25,10 +25,10 @@ const STEPS = [
     iconBg: "from-cyan-500 to-teal-500",
     glow: "group-hover:shadow-cyan-500/25",
     accentText: "text-cyan-600",
-    title: "Live website scraping",
+    title: "Automated research",
     description:
-      "Our automated pipeline fetches the page, extracts headings, summaries, paragraphs, and source metadata for grounded research.",
-    actionLabel: "View scraped data",
+      "Our async pipeline researches web sources or scrapes the target page, gathers verifiable facts, and extracts structured references.",
+    actionLabel: "View research data",
     actionType: "tab-scraped",
   },
   {
@@ -39,7 +39,7 @@ const STEPS = [
     accentText: "text-violet-600",
     title: "AI scene structuring",
     description:
-      "Gemini + n8n transform raw research into a cohesive documentary arc with timed scenes, narration, visuals, and audio cues.",
+      "Gemini + n8n turn verified research into a cohesive documentary arc with timed scenes, narration, visual prompts, and audio cues.",
     actionLabel: "Open scene studio",
     actionType: "tab-scenes",
   },
@@ -51,7 +51,7 @@ const STEPS = [
     accentText: "text-pink-600",
     title: "Generate video & export",
     description:
-      "Generate a video preview with AI documentary voiceover and animated visuals. Upgrade for full-length video, or export TXT and JSON.",
+      "Render a full MP4 documentary with voiceover narration and animated 3D visuals, or copy and export TXT and JSON scripts.",
     actionLabel: "Open Studio",
     actionType: "tab-scenes",
   },
@@ -66,7 +66,7 @@ function HowItWorks({ onNavigate }) {
             <span>How It Works</span>
           </div>
           <h2 className="font-serif text-2xl font-medium tracking-tight text-slate-900 sm:text-3xl lg:text-[40px]">
-            From link to{" "}
+            From idea or link to{" "}
             <span className="brand-gradient-text-dark italic">
               ready-to-produce
             </span>{" "}

@@ -22,7 +22,12 @@ except ImportError:
 async def synthesize(text: str, voice: str, output_path: str, rate: str, sub_output: str | None):
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
-    communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate)
+    communicate = edge_tts.Communicate(
+        text=text,
+        voice=voice,
+        rate=rate,
+        boundary="WordBoundary",
+    )
     word_timings = []
 
     with open(output_path, "wb") as audio_file:

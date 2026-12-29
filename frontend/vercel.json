@@ -1,8 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "functions": { "api/generate-script.js": { "maxDuration": 200 } },
+  "functions": {
+    "api/job-start.js": { "maxDuration": 60 },
+    "api/job-status.js": { "maxDuration": 30 },
+    "api/generate-script.js": { "maxDuration": 200 }
+  },
   "rewrites": [
+    { "source": "/workflow/job-start", "destination": "/api/job-start" },
+    { "source": "/workflow/job-status", "destination": "/api/job-status" },
     { "source": "/workflow/generate-script", "destination": "/api/generate-script" }
   ]
 }

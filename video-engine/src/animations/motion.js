@@ -1,56 +1,163 @@
 import { Easing, interpolate, spring } from "remotion";
 
-export const SCENE_PALETTES = [
+/**
+ * Curated film-grade cinematic color palettes (inspired by Netflix, Apple,
+ * and prestige documentary color grading — deep shadows, muted highlights,
+ * zero harsh neon).
+ * Each VIDEO picks ONE theme randomly (via render.js) and keeps all scenes
+ * inside that video 100% consistent.
+ */
+export const VIDEO_THEMES = [
   {
-    name: "Midnight Horizon",
-    bgA: "#070b1a",
-    bgB: "#101b3d",
-    accent: "#38bdf8",
-    accentSoft: "rgba(56, 189, 248, 0.16)",
-    glow: "rgba(79, 70, 229, 0.32)",
-    secondary: "#818cf8",
+    id: "midnight-sapphire",
+    name: "Midnight Sapphire",
+    bgA: "#040712",
+    bgB: "#0c1730",
+    accent: "#7dd3fc",
+    accentSoft: "rgba(125, 211, 252, 0.13)",
+    glow: "rgba(56, 189, 248, 0.2)",
+    secondary: "#a5b4fc",
+    highlight: "#e0f2fe",
   },
   {
-    name: "Warm Archive",
-    bgA: "#120c0a",
-    bgB: "#261812",
-    accent: "#fb923c",
-    accentSoft: "rgba(251, 146, 60, 0.16)",
-    glow: "rgba(234, 88, 12, 0.28)",
-    secondary: "#fcd34d",
+    id: "nocturne-teal",
+    name: "Nocturne Teal & Amber",
+    bgA: "#05090f",
+    bgB: "#0d1d29",
+    accent: "#5eead4",
+    accentSoft: "rgba(94, 234, 212, 0.13)",
+    glow: "rgba(45, 212, 191, 0.18)",
+    secondary: "#f5b971",
+    highlight: "#e6fffb",
   },
   {
-    name: "Emerald Atlas",
-    bgA: "#061414",
-    bgB: "#0f2d2c",
-    accent: "#2dd4bf",
-    accentSoft: "rgba(45, 212, 191, 0.16)",
-    glow: "rgba(16, 185, 129, 0.28)",
-    secondary: "#67e8f9",
+    id: "obsidian-champagne",
+    name: "Obsidian Champagne",
+    bgA: "#080706",
+    bgB: "#1a1612",
+    accent: "#e6c88a",
+    accentSoft: "rgba(230, 200, 138, 0.13)",
+    glow: "rgba(217, 179, 108, 0.2)",
+    secondary: "#c9a87c",
+    highlight: "#faf3e3",
   },
   {
-    name: "Crimson Cinema",
-    bgA: "#140914",
-    bgB: "#2c122e",
-    accent: "#f472b6",
-    accentSoft: "rgba(244, 114, 182, 0.16)",
-    glow: "rgba(192, 38, 211, 0.26)",
-    secondary: "#c084fc",
+    id: "dusk-violet",
+    name: "Dusk Violet",
+    bgA: "#080612",
+    bgB: "#17102c",
+    accent: "#c4b5fd",
+    accentSoft: "rgba(196, 181, 253, 0.13)",
+    glow: "rgba(139, 92, 246, 0.2)",
+    secondary: "#e9a8f2",
+    highlight: "#f3e8ff",
+  },
+  {
+    id: "nordic-slate",
+    name: "Nordic Slate",
+    bgA: "#06090e",
+    bgB: "#131d2b",
+    accent: "#93c5fd",
+    accentSoft: "rgba(147, 197, 253, 0.12)",
+    glow: "rgba(100, 149, 237, 0.18)",
+    secondary: "#cbd5e1",
+    highlight: "#f1f5f9",
+  },
+  {
+    id: "bordeaux-velvet",
+    name: "Bordeaux Velvet",
+    bgA: "#0e0508",
+    bgB: "#240d16",
+    accent: "#f2a2ae",
+    accentSoft: "rgba(242, 162, 174, 0.13)",
+    glow: "rgba(190, 75, 95, 0.2)",
+    secondary: "#e8a87c",
+    highlight: "#fff1f2",
+  },
+  {
+    id: "forest-mist",
+    name: "Deep Forest Mist",
+    bgA: "#050b09",
+    bgB: "#0f221d",
+    accent: "#6ee7b7",
+    accentSoft: "rgba(110, 231, 183, 0.12)",
+    glow: "rgba(16, 185, 129, 0.18)",
+    secondary: "#99f6e4",
+    highlight: "#ecfdf5",
+  },
+  {
+    id: "copper-dusk",
+    name: "Copper Dusk",
+    bgA: "#0c0705",
+    bgB: "#22140e",
+    accent: "#f0a36f",
+    accentSoft: "rgba(240, 163, 111, 0.13)",
+    glow: "rgba(217, 119, 68, 0.2)",
+    secondary: "#f7d0a3",
+    highlight: "#fff7ed",
   },
 ];
 
-export function getScenePalette(sceneIndex = 0) {
-  return SCENE_PALETTES[sceneIndex % SCENE_PALETTES.length];
+export const UNIFIED_PALETTE = VIDEO_THEMES[0];
+export const SCENE_PALETTES = VIDEO_THEMES;
+
+function hashString(str) {
+  let h = 0;
+  const s = String(str || "framewrite");
+  for (let i = 0; i < s.length; i += 1) {
+    h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return h;
 }
 
-export function computeSpringProgress(frame, fps, delay = 0, damping = 18) {
+export function resolveVideoTheme(script) {
+  const custom = script?.custom_palette;
+  if (
+    custom &&
+    typeof custom === "object" &&
+    /^#[0-9a-fA-F]{6}$/.test(custom.bgA || "") &&
+    /^#[0-9a-fA-F]{6}$/.test(custom.bgB || "") &&
+    /^#[0-9a-fA-F]{6}$/.test(custom.accent || "") &&
+    /^#[0-9a-fA-F]{6}$/.test(custom.secondary || "")
+  ) {
+    return {
+      id: custom.id || "ai-biography",
+      name: custom.name || "AI Biography Theme",
+      bgA: custom.bgA,
+      bgB: custom.bgB,
+      accent: custom.accent,
+      accentSoft: custom.accentSoft || `${custom.accent}24`,
+      glow: custom.glow || `${custom.accent}36`,
+      secondary: custom.secondary,
+      highlight: /^#[0-9a-fA-F]{6}$/.test(custom.highlight || "")
+        ? custom.highlight
+        : "#f8fafc",
+    };
+  }
+
+  const requested = String(script?.theme_id || script?.theme || "").trim().toLowerCase();
+  if (requested) {
+    const match = VIDEO_THEMES.find(
+      (t) => t.id === requested || t.name.toLowerCase() === requested
+    );
+    if (match) return match;
+  }
+  const idx = hashString(script?.title || script?.website_url || "framewrite") % VIDEO_THEMES.length;
+  return VIDEO_THEMES[idx];
+}
+
+export function getScenePalette(_sceneIndex = 0, theme = null) {
+  return theme || UNIFIED_PALETTE;
+}
+
+export function computeSpringProgress(frame, fps, delay = 0, damping = 16) {
   return spring({
     frame: Math.max(0, frame - delay),
     fps,
     config: {
       damping,
-      stiffness: 95,
-      mass: 0.9,
+      stiffness: 110,
+      mass: 0.85,
     },
   });
 }
@@ -88,10 +195,9 @@ export function getCameraTransform(frame, durationInFrames, cameraMovement = "")
     scale = 1.14;
     translateY = interpolate(progress, [0, 1], [-34, 34]);
   } else {
-    // Default smooth documentary push-in (Ken Burns)
-    scale = interpolate(progress, [0, 1], [1.02, 1.15]);
-    translateX = interpolate(progress, [0, 1], [-12, 14]);
-    translateY = interpolate(progress, [0, 1], [8, -10]);
+    scale = interpolate(progress, [0, 1], [1.02, 1.14]);
+    translateX = interpolate(progress, [0, 1], [-10, 12]);
+    translateY = interpolate(progress, [0, 1], [6, -8]);
   }
 
   return `scale(${scale.toFixed(4)}) translate3d(${translateX.toFixed(2)}px, ${translateY.toFixed(2)}px, 0)`;

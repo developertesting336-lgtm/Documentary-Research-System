@@ -2,52 +2,57 @@ import { useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  Link2,
+  Globe,
   PlayCircle,
+  Search,
   Sparkles,
 } from "lucide-react";
 import heroAiImage from "../assets/hero-ai.jpg";
+import { classifyDocumentaryInput } from "../utils/inputClassifier";
 
-const SAMPLE_URLS = [
-  "https://www.google.com/",
-  "https://www.nasa.gov/mission/apollo-11/",
+const EXAMPLE_INPUTS = [
+  "Nalanda University",
+  "Chandrayaan-3",
+  "Virat Kohli",
+  "Artificial Intelligence",
+  "Baseline IT Development",
   "https://en.wikipedia.org/wiki/Documentary_film",
 ];
 
 const HIGHLIGHTS = [
-  "Live Website Scraping",
+  "Topic & URL Research",
   "AI Documentary Structure",
-  "AI Video Preview",
-  "TXT & JSON Export",
+  "English & Hindi Support",
+  "MP4, TXT & JSON Export",
 ];
 
 function ScriptForm({ onGenerate, isLoading, inputRef }) {
-  const [url, setUrl] = useState("");
+  const [inputValue, setInputValue] = useState("");
   const [validationError, setValidationError] = useState("");
+
+  let detectedMode = null;
+  if (inputValue.trim()) {
+    try {
+      detectedMode = classifyDocumentaryInput(inputValue).kind;
+    } catch {
+      detectedMode = null;
+    }
+  }
 
   function handleSubmit(event) {
     event.preventDefault();
-    const trimmed = url.trim();
+    if (isLoading) return;
 
-    if (!trimmed) {
-      setValidationError("Please paste a website URL to generate a script.");
-      return;
-    }
-
-    let normalized = trimmed;
-    if (!/^https?:\/\//i.test(normalized)) {
-      normalized = `https://${normalized}`;
-    }
-
+    let classified;
     try {
-      new URL(normalized);
-    } catch {
-      setValidationError("Please enter a valid URL (e.g. https://example.com).");
+      classified = classifyDocumentaryInput(inputValue);
+    } catch (err) {
+      setValidationError(err.message);
       return;
     }
 
     setValidationError("");
-    onGenerate(normalized);
+    onGenerate(classified.raw);
   }
 
   return (
@@ -81,22 +86,22 @@ function ScriptForm({ onGenerate, isLoading, inputRef }) {
 
       {/* 2-Column Hero Grid */}
       <div className="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
-        {/* Left Section: Headline + URL Form */}
+        {/* Left Section: Headline + Universal Input Form */}
         <div className="lg:col-span-6">
           <div className="mb-3.5 inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-white/10 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-200 backdrop-blur-md sm:text-[11px]">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300" />
             <span>AI Documentary Generator</span>
           </div>
 
-          <h1 className="animate-fade-up-delay-1 font-serif text-3xl font-normal leading-[1.12] tracking-tight text-white sm:text-4xl xl:text-[52px]">
-            Turn any website into a{" "}
+          <h1 className="animate-fade-up-delay-1 font-serif text-3xl font-normal leading-[1.12] tracking-tight text-white sm:text-4xl xl:text-[50px]">
+            Turn any topic or URL into a{" "}
             <span className="brand-gradient-text italic">documentary</span>
           </h1>
 
           <p className="animate-fade-up-delay-2 mt-3.5 max-w-xl text-sm leading-relaxed text-slate-300 sm:mt-4 sm:text-[15px]">
-            Paste a public website URL. Framewrite scrapes the source, verifies
-            key facts, and writes a complete scene-by-scene script with
-            narration, visual directions, and audio cues.
+            Enter a person, place, subject in English or Hindi, or paste a
+            public website URL. Framewrite researches the source, verifies key
+            facts, and writes a scene-by-scene documentary script.
           </p>
 
           <form
@@ -106,20 +111,35 @@ function ScriptForm({ onGenerate, isLoading, inputRef }) {
           >
             <div className="flex flex-col gap-2 rounded-2xl bg-white/95 p-1.5 shadow-[0_20px_50px_rgba(15,23,42,0.45)] ring-1 ring-white/40 backdrop-blur-md transition-all focus-within:ring-2 focus-within:ring-cyan-400 sm:flex-row sm:items-center sm:p-2">
               <div className="relative flex min-w-0 flex-1 items-center">
-                <Link2 className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-indigo-500" />
+                {detectedMode === "url" ? (
+                  <Globe className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-cyan-600" />
+                ) : (
+                  <Search className="pointer-events-none ml-3 h-4 w-4 shrink-0 text-indigo-500" />
+                )}
                 <input
                   ref={inputRef}
-                  type="url"
-                  value={url}
+                  type="text"
+                  value={inputValue}
                   onChange={(e) => {
-                    setUrl(e.target.value);
+                    setInputValue(e.target.value);
                     if (validationError) setValidationError("");
                   }}
-                  placeholder="Paste a website URL"
+                  placeholder="Enter a name, topic, or website URL"
                   disabled={isLoading}
-                  aria-label="Paste a website URL"
+                  aria-label="Enter a name, topic, or website URL"
                   className="w-full min-w-0 bg-transparent px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none disabled:opacity-60"
                 />
+                {detectedMode && (
+                  <span
+                    className={`mr-2 hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide sm:inline-flex ${
+                      detectedMode === "url"
+                        ? "bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200"
+                        : "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200"
+                    }`}
+                  >
+                    {detectedMode === "url" ? "URL" : "Topic"}
+                  </span>
+                )}
               </div>
 
               <button
@@ -141,12 +161,12 @@ function ScriptForm({ onGenerate, isLoading, inputRef }) {
 
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-300">
               <span className="font-medium text-slate-200">Try an example:</span>
-              {SAMPLE_URLS.map((sample) => (
+              {EXAMPLE_INPUTS.map((sample) => (
                 <button
                   key={sample}
                   type="button"
                   onClick={() => {
-                    setUrl(sample);
+                    setInputValue(sample);
                     setValidationError("");
                   }}
                   disabled={isLoading}
