@@ -12,6 +12,9 @@ function createIsolatedSceneContext(rawScript = {}, jobId = null) {
   // Deep-clone script so nothing mutates shared references across jobs
   const isolated = JSON.parse(JSON.stringify(rawScript || {}));
   isolated.job_id = safeJobId;
+  for (const field of ["video_seed", "visual_identity", "custom_palette", "theme_id", "_assetsSummary"]) {
+    delete isolated[field];
+  }
   isolated.scenes = Array.isArray(isolated.scenes)
     ? isolated.scenes.map((scene, index) => ({
         scene_number: scene.scene_number || index + 1,

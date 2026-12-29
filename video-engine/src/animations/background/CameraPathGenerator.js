@@ -93,6 +93,7 @@ function sampleCameraPath(curve, timeSec, durationSec, ease = "power2.inOut") {
   const tl = gsap.timeline({ paused: true });
   tl.to(state, { u: 1, duration: dur, ease }, 0);
   tl.time(Math.max(0, Math.min(dur, timeSec)));
+  tl.kill();
 
   const u = Math.max(0, Math.min(1, state.u));
   const pos = curve.getPoint(u);

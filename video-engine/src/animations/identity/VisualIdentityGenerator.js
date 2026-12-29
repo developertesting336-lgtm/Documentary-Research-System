@@ -24,7 +24,7 @@ function generateUniqueVisualIdentity({
   title = "Documentary",
   videoId = null,
   seed = null,
-  recordHistory = true,
+  visuals = {},
   historyManager = null,
 } = {}) {
   const actualSeed = seed !== null && seed !== undefined ? seed : generateVideoSeed();
@@ -63,6 +63,7 @@ function generateUniqueVisualIdentity({
     const introStyle = chooseUniqueIntro(rng, visualStyle.introBias, recentIntros);
 
     const candidate = {
+      visuals,
       videoId: actualVideoId,
       topic,
       title,
@@ -94,25 +95,11 @@ function generateUniqueVisualIdentity({
     }
   }
 
-  bestCandidate.similarityCheck = bestCheck;
-
-  if (recordHistory) {
-    history.record({
-      videoId: actualVideoId,
-      topic,
-      title,
-      seed: actualSeed,
-      styleId: bestCandidate.visualStyle.id,
-      paletteId: bestCandidate.palette.id,
-      introStyle: bestCandidate.introStyle,
-      fingerprint: bestCandidate.fingerprint,
-      maxSimilarity: bestCheck.maxSimilarity,
-    });
+  if (!bestCheck?.accepted) {
+    throw new Error("No distinct visual identity after 30 attempts. Retry with another seed.");
   }
-
+  bestCandidate.similarityCheck = bestCheck;
   return bestCandidate;
 }
 
-module.exports = {
-  generateUniqueVisualIdentity,
-};
+module.exports = { generateUniqueVisualIdentity };

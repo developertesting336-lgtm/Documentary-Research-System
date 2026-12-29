@@ -1,3 +1,4 @@
+import { supported } from "../animations/identity/StatisticsValidator";
 import React from "react";
 import {
   AbsoluteFill,
@@ -14,44 +15,13 @@ import {
   sampleWordMotion,
 } from "../animations/background/KineticTypographyEngine";
 
-function parseStatNumber(raw) {
-  const s = String(raw || "").trim();
-  const match = s.match(/^([^\d-]*)(-?\d+(?:[.,]\d+)?)(.*)$/);
-  if (!match) return null;
-  const numericStr = match[2].replace(/,/g, "");
-  const target = Number(numericStr);
-  if (!Number.isFinite(target)) return null;
-  const decimals = numericStr.includes(".") ? numericStr.split(".")[1].length : 0;
-  return {
-    prefix: match[1] || "",
-    target,
-    decimals,
-    suffix: match[3] || "",
-  };
-}
-
-function isCalendarYear(raw, aiIsYear = false) {
-  if (aiIsYear === true) return true;
-  const s = String(raw || "").trim();
-  return /^(1[0-9]{3}|20[0-9]{2}|2100)$/.test(s);
-}
-
-function formatAnimatedStat(parsed, progress) {
-  const current = parsed.target * progress;
-  const formatted =
-    parsed.decimals > 0
-      ? current.toFixed(parsed.decimals)
-      : Math.round(current).toLocaleString("en-US");
-  return `${parsed.prefix}${formatted}${parsed.suffix}`;
-}
-
 function findStatSpokenStartFrame(wordTimings, primaryStat, fps) {
   if (!Array.isArray(wordTimings) || !primaryStat) return null;
   const digits = String(primaryStat).replace(/[^\d]/g, "");
   if (!digits) return null;
   const hit = wordTimings.find((w) => {
     const wt = String(w?.text || "").replace(/[^\d]/g, "");
-    return wt && (wt === digits || wt.startsWith(digits) || digits.startsWith(wt));
+    return wt && (wt === digits);
   });
   if (!hit || !Number.isFinite(Number(hit.offset_ms))) return null;
   return Math.max(0, Math.round((Number(hit.offset_ms) / 1000) * fps));
@@ -95,7 +65,7 @@ function buildConciseBeats(scene, onScreenText) {
 /**
  * 100% procedural kinetic typography & data visualization engine (ZERO images).
  * Uses 35 distinct GSAP text animation presets (Hindi/Devanagari word-safe),
- * exact WordBoundary-synced stat count-ups, and animated bar infographics.
+ * exact WordBoundary-synced stat reveals, and animated bar infographics.
  */
 export function DocumentaryTypography({
   scene,
@@ -115,11 +85,10 @@ export function DocumentaryTypography({
   const localFallback = extractScriptElements(scene);
   const ai = scene?.ai_elements || null;
 
-  const primaryStat = ai?.primary_stat ?? localFallback.primaryStat;
-  const statLabel = ai?.stat_label || "";
-  const isYear = isCalendarYear(primaryStat, ai?.is_year);
-  const parsedStat = primaryStat && !isYear ? parseStatNumber(primaryStat) : null;
-  const chartData = Array.isArray(ai?.chart_data) ? ai.chart_data : [];
+  const candidate = ai?.primary_stat ?? localFallback.primaryStat;
+  const primaryStat = supported(candidate, scene) ? candidate : null;
+  const statLabel = ai?.primary_stat ? ai.stat_label : "";
+  const chartData = Array.isArray(ai?.chart_data) ? ai.chart_data.filter(d => supported(d.value, scene)) : [];
   const layoutMode = ai?.layout_mode || "center-hero";
 
   const titleText = String(sectionTitle || "");
@@ -142,7 +111,7 @@ export function DocumentaryTypography({
     Math.round(fps * (isOpeningScene ? 3.2 : 2.6)),
     Math.round(durationInFrames * 0.34)
   );
-  const titleFadeOutStart = Math.max(Math.round(fps * 1.1), titleHoldEnd - 14);
+  const titleFadeOutStart = Math.max(titleHoldEnd * 0.55, titleHoldEnd - 14);
   const titleExit = interpolate(
     frame,
     [titleFadeOutStart, titleHoldEnd],
@@ -185,18 +154,6 @@ export function DocumentaryTypography({
       ? Math.max(beat2Start, Math.min(beat2End - Math.round(fps * 1.2), spokenStatFrame - 4))
       : beat2Start + 4;
   const statVisible = Boolean(primaryStat) && frame >= statCueStartFrame;
-  const countProgress = sampleGsapEase(
-    timeSec,
-    statCueStartFrame / Math.max(1, fps),
-    1.1,
-    "power3.out"
-  );
-  const displayedStat = isYear
-    ? String(primaryStat || "").replace(/,/g, "")
-    : parsedStat
-      ? formatAnimatedStat(parsedStat, countProgress)
-      : primaryStat;
-
   const isSplitLeft = layoutMode === "split-left";
   const isSplitRight = layoutMode === "split-right";
   const alignItems = isSplitLeft
@@ -224,7 +181,7 @@ export function DocumentaryTypography({
   const beatLocalSec = beatLocalPos / Math.max(1, fps);
   const beatOut = interpolate(
     beatLocalPos,
-    [Math.max(14, singleBeatDur - 11), singleBeatDur],
+    [Math.max(singleBeatDur * 0.55, singleBeatDur - 11), singleBeatDur],
     [1, 0],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.cubic) }
   );
@@ -503,23 +460,6 @@ export function DocumentaryTypography({
                   );
                 })}
               </div>
-              {/* Subtle animated progress bars accent */}
-              <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                {[0.4, 0.72, 0.52, 0.9].map((ratio, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      width: 6,
-                      height: Math.round(
-                        18 + ratio * 28 * (0.6 + Math.abs(Math.sin(timeSec * 2.2 + idx * 0.9)) * 0.4)
-                      ),
-                      borderRadius: 99,
-                      background: idx % 2 === 0 ? palette.accent : palette.secondary,
-                      opacity: 0.55 * beat2Pop,
-                    }}
-                  />
-                ))}
-              </div>
             </div>
           )}
 
@@ -541,7 +481,7 @@ export function DocumentaryTypography({
             <span style={{ width: 26, height: 1, background: `linear-gradient(90deg, transparent, ${palette.accent})` }} />
             <span>
               {statVisible
-                ? statLabel || "VERIFIED FIGURE"
+                ? statLabel || sectionTitle
                 : paddedTotal
                   ? `CHAPTER ${paddedNum} · ${paddedTotal}`
                   : `CHAPTER ${paddedNum}`}
@@ -564,7 +504,7 @@ export function DocumentaryTypography({
                 filter: "drop-shadow(0 18px 42px rgba(0,0,0,0.8))",
               }}
             >
-              {displayedStat}
+              {primaryStat}
             </div>
           )}
 
@@ -599,7 +539,7 @@ export function DocumentaryTypography({
                       <div style={{ width: `${pct}%`, height: "100%", borderRadius: 99, background: `linear-gradient(90deg, ${palette.secondary}, ${palette.accent})`, boxShadow: `0 0 14px ${palette.accent}88` }} />
                     </div>
                     <span style={{ width: 76, fontSize: 17, fontWeight: 800, color: palette.accent, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
-                      {Math.round(item.value * barProg).toLocaleString("en-US")}
+                      {String(item.value)}
                     </span>
                   </div>
                 );

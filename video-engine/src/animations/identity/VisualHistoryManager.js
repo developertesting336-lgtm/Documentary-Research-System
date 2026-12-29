@@ -1,60 +1,50 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
+const { randomUUID } = require("node:crypto");
 
-const HISTORY_FILE = path.resolve(
-  __dirname,
-  "..",
-  "..",
-  "..",
-  ".tmp",
-  "visual-history.json"
-);
-const MAX_STORED = 50;
+const HISTORY_FILE = process.env.VISUAL_HISTORY_FILE ||
+  path.join(os.homedir(), ".framewrite", "visual-history.json");
+const legacy = path.resolve(__dirname, "../../../.tmp/visual-history.json");
 
-/**
- * Persistent cross-video visual memory stored on disk (survives restarts &
- * reloads). Compares every new generation against at least the last 20 videos.
- */
 class VisualHistoryManager {
   constructor(filePath = HISTORY_FILE) {
     this.filePath = filePath;
   }
 
   loadAll() {
-    try {
-      if (!fs.existsSync(this.filePath)) return [];
-      const raw = JSON.parse(fs.readFileSync(this.filePath, "utf8"));
-      return Array.isArray(raw) ? raw : [];
-    } catch {
-      return [];
-    }
+    let file = this.filePath;
+    if (!fs.existsSync(file) && file === HISTORY_FILE && !process.env.VISUAL_HISTORY_FILE) file = legacy;
+    if (!fs.existsSync(file)) return [];
+    const rows = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!Array.isArray(rows)) throw new Error("Invalid visual history");
+    return rows;
   }
 
   getRecent(limit = 20) {
     return this.loadAll().slice(-limit);
   }
 
-  record(entry) {
+  record(entry, expected) {
+    const file = this.filePath;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const lock = file + ".lock";
+    const tmp = file + "." + randomUUID();
+    const fd = fs.openSync(lock, "wx", 0o600);
     try {
-      const dir = path.dirname(this.filePath);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      const existing = this.loadAll();
-      const updated = [
-        ...existing,
-        {
-          ...entry,
-          createdAt: new Date().toISOString(),
-        },
-      ].slice(-MAX_STORED);
-      fs.writeFileSync(this.filePath, JSON.stringify(updated, null, 2), "utf8");
+      const rows = this.loadAll();
+      if (expected && JSON.stringify(rows.slice(-20)) !== JSON.stringify(expected)) {
+        throw new Error("Visual history changed during render. Retry with fresh history.");
+      }
+      rows.push({ ...entry, createdAt: new Date().toISOString() });
+      fs.writeFileSync(tmp, JSON.stringify(rows.slice(-50)), { mode: 0o600 });
+      fs.renameSync(tmp, file);
       return true;
-    } catch {
-      return false;
+    } finally {
+      fs.closeSync(fd);
+      fs.rmSync(lock, { force: true });
+      fs.rmSync(tmp, { force: true });
     }
   }
 }
-
-module.exports = {
-  VisualHistoryManager,
-  HISTORY_FILE,
-};
+module.exports = { VisualHistoryManager, HISTORY_FILE };

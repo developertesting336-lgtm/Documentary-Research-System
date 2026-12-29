@@ -26,6 +26,7 @@ class BackgroundAnimationManager {
       ? options.seed
       : generateVideoSeed();
     this.qualityTier = options.qualityTier || "balanced";
+    this.excludeIds = options.excludeIds || new Set();
     this.profile = getPerformanceProfile(this.qualityTier);
   }
 
@@ -44,6 +45,7 @@ class BackgroundAnimationManager {
 
       const behaviour = selectBehaviour({
         rng: sceneRng,
+        excludeIds: this.excludeIds,
         history,
         effectContext,
         durationSeconds,

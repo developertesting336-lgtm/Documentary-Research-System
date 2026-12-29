@@ -1,3 +1,7 @@
+const { randomUUID } = require("node:crypto");
+const { openHistory } = require("./history");
+const { planSceneVisuals } = require("./sceneVisuals");
+const { exportVideo } = require("./exportVideo");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -5,7 +9,7 @@ const { bundle } = require("@remotion/bundler");
 const { renderMedia, selectComposition } = require("@remotion/renderer");
 const { attachLocalAssets } = require("./assets");
 const {
-  clearGeneratedVoiceovers,
+
   generateLocalVoiceoverForScene,
 } = require("./voiceover");
 const { enrichScriptWithGoogleAI } = require("./aiElements");
@@ -69,7 +73,7 @@ function parseArgs(argv) {
   return args;
 }
 
-async function main() {
+async function main(runId) {
   const args = parseArgs(process.argv.slice(2));
   const inputPath = path.resolve(ENGINE_ROOT, args.input);
   const outputPath = path.resolve(ENGINE_ROOT, args.output);
@@ -86,6 +90,8 @@ async function main() {
   const loadedScript = JSON.parse(fs.readFileSync(inputPath, "utf8"));
   const { jobId, script: rawScript } = createIsolatedSceneContext(loadedScript);
   const scenes = Array.isArray(rawScript.scenes) ? rawScript.scenes : [];
+
+  if (!scenes.length) throw new Error("No scenes present");
 
   // Pick one random film-grade cinematic theme per video (keeps all scenes unified)
   const THEME_IDS = [
@@ -117,19 +123,6 @@ async function main() {
     );
   }
 
-  // Fully procedural 3D mode: clear any leftover images and disable image pipeline
-  const imagesDir = path.join(ENGINE_ROOT, "public", "images");
-  if (fs.existsSync(imagesDir)) {
-    for (const file of fs.readdirSync(imagesDir)) {
-      if (/\.(png|jpg|jpeg|webp)$/i.test(file)) {
-        try {
-          fs.unlinkSync(path.join(imagesDir, file));
-        } catch {
-          // ignore
-        }
-      }
-    }
-  }
   scenes.forEach((s) => {
     s.image_file = null;
     s.presenter_mode = s.presenter_mode || args.presenterMode;
@@ -139,12 +132,12 @@ async function main() {
   // Optional free local Windows TTS voiceover + auto-synced scene durations
   if (args.voiceover && scenes.length > 0) {
     console.log("Stage: Generating local voiceover narration...");
-    clearGeneratedVoiceovers();
+
 
     let totalSyncedDuration = 0;
     for (let i = 0; i < scenes.length; i += 1) {
       const scene = scenes[i];
-      const vo = generateLocalVoiceoverForScene(scene, i);
+      const vo = generateLocalVoiceoverForScene(scene, i, runId);
       if (vo) {
         scene.audio_file = vo.filename;
         if (Array.isArray(vo.wordTimings) && vo.wordTimings.length > 0) {
@@ -188,19 +181,32 @@ async function main() {
   }
 
   // Generate a measurably unique VisualIdentity validated against last 20 videos
-  const videoSeed = args.seed || rawScript.video_seed || generateVideoSeed();
+  const videoSeed = args.seed || generateVideoSeed();
   rawScript.video_seed = videoSeed;
   script.video_seed = videoSeed;
 
   const detectedTopic = normalizeTopic(
     `${rawScript.title || ""} ${rawScript.environment_type || ""} ${rawScript.scenes?.[0]?.section_title || ""}`
   );
+  const history = await openHistory();
+  const visuals = planSceneVisuals(script, history.recent, videoSeed);
+  const bgManager = new BackgroundAnimationManager({
+    seed: videoSeed,
+    excludeIds: visuals.excludeIds,
+    qualityTier: process.env.GPU_QUALITY_TIER || "balanced",
+  });
+  const bgPlan = bgManager.planDocumentary(script);
+  for (const { behaviour } of bgPlan.scenes) {
+    visuals.objectIds.push(behaviour.renderer);
+  }
+  delete visuals.excludeIds;
   const visualIdentity = generateUniqueVisualIdentity({
     topic: detectedTopic,
     title: rawScript.title || "Documentary",
     videoId: jobId,
     seed: videoSeed,
-    recordHistory: true,
+    visuals,
+    historyManager: { getRecent: () => history.recent },
   });
   rawScript.visual_identity = visualIdentity;
   rawScript.custom_palette = visualIdentity.palette;
@@ -211,11 +217,6 @@ async function main() {
   console.log(
     `VisualIdentity: style=${visualIdentity.visualStyle.name} | palette=${visualIdentity.palette.name} (${visualIdentity.palette.accent}) | intro=${visualIdentity.introStyle} | maxSim=${visualIdentity.similarityCheck.maxSimilarity} (fp=${visualIdentity.fingerprint.hash})`
   );
-  const bgManager = new BackgroundAnimationManager({
-    seed: videoSeed,
-    qualityTier: process.env.GPU_QUALITY_TIER || "balanced",
-  });
-  const bgPlan = bgManager.planDocumentary(script);
   script.scenes.forEach((s, idx) => {
     s.bg_plan = bgPlan.scenes[idx];
     s.video_seed = videoSeed;
@@ -262,6 +263,7 @@ async function main() {
   console.log(`Selecting composition "${args.composition}"...`);
   const composition = await selectComposition({
     serveUrl,
+    browserExecutable: process.env.REMOTION_BROWSER_EXECUTABLE || undefined,
     id: args.composition,
     inputProps,
   });
@@ -281,16 +283,17 @@ async function main() {
         : 2 / 3; // Fast crisp 720p HD default (1080p via --1080p, 540p via --540p)
   const renderStartedAt = Date.now();
   let lastLoggedPct = -1;
-  await renderMedia({
+  await exportVideo(outputPath, history, visualIdentity, temporaryPath => renderMedia({
     composition,
     serveUrl,
+    browserExecutable: process.env.REMOTION_BROWSER_EXECUTABLE || undefined,
     codec: "h264",
     pixelFormat: "yuv420p",
     jpegQuality: 74,
     x264Preset: "ultrafast",
     scale,
     concurrency,
-    outputLocation: outputPath,
+    outputLocation: temporaryPath,
     inputProps,
     onProgress: ({ progress }) => {
       const pct = Math.floor(progress * 100);
@@ -299,7 +302,7 @@ async function main() {
         console.log(`Render progress: ${pct}%`);
       }
     },
-  });
+  }));
 
   const stats = fs.statSync(outputPath);
   const renderDurationMs = Date.now() - renderStartedAt;
@@ -320,6 +323,7 @@ async function main() {
       fingerprint: visualIdentity.fingerprint.hash,
       similarity: visualIdentity.similarityCheck,
     },
+    visuals,
     statisticsValidation: statsCheck,
     theme: script.custom_palette?.name || script.theme_id,
     environment_type: script.environment_type || "general",
@@ -348,7 +352,15 @@ async function main() {
   console.log(`Quality report saved: ${reportPath}`);
 }
 
-main().catch((error) => {
+const runId = randomUUID();
+main(runId).finally(() => {
+  const dir = path.join(ENGINE_ROOT, "public", "audio");
+  if (fs.existsSync(dir)) {
+    for (const name of fs.readdirSync(dir)) {
+      if (name.startsWith("scene-" + runId + "-")) fs.rmSync(path.join(dir, name), { force: true });
+    }
+  }
+}).catch((error) => {
   console.error("Render failed:", error);
   process.exit(1);
 });

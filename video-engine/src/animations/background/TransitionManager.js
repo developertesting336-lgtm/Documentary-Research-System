@@ -91,6 +91,7 @@ function sampleTransition(mode, timeSec, durationSec, fadeSec = 0.42) {
     Math.max(f, dur - f)
   );
   tl.time(t);
+  tl.kill();
 
   const p = Math.max(0, Math.min(1, state.progress));
   if (p < 0.999) {

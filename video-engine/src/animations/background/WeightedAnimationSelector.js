@@ -60,9 +60,10 @@ function selectBehaviour({
   if (weighted.length === 0) {
     // Safe non-rotational fallback
     const nonRotational = all.filter(
-      (b) => !b.rotationDominant && (!last || b.id !== last.behaviourId)
+      (b) => !excludeIds.has(b.id) && !b.rotationDominant && (!last || b.id !== last.behaviourId)
     );
-    return rng.pick(nonRotational) || all[0];
+    if (!nonRotational.length) throw new Error("No distinct renderer available");
+    return rng.pick(nonRotational);
   }
 
   // Prefer strictly non-repeating + different-family pool first when available

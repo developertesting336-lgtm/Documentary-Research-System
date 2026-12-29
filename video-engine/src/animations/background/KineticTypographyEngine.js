@@ -123,6 +123,7 @@ function sampleWordMotion(presetId, timeSec, wordIndex = 0, baseDelaySec = 0) {
     Math.max(0, delay)
   );
   tl.time(Math.max(0, timeSec));
+  tl.kill();
 
   return state;
 }

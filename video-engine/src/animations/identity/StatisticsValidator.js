@@ -1,44 +1,49 @@
-/**
- * Ensures every displayed statistic belongs to the CURRENT script's narration.
- * Rejects leaked, unverified, or stale numbers from previous videos.
- */
-function validateSceneStatistics(script = {}) {
-  const scenes = Array.isArray(script?.scenes) ? script.scenes : [];
-  const rejected = [];
-
-  for (let i = 0; i < scenes.length; i += 1) {
-    const s = scenes[i];
-    const stat = s?.ai_elements?.primary_stat;
-    if (!stat) continue;
-
-    const digits = String(stat).replace(/[^\d]/g, "");
-    const narrationText = `${s.narration || ""} ${s.on_screen_text || ""} ${s.section_title || ""}`;
-    const narrationDigits = narrationText.replace(/[,.\s]/g, "");
-
-    if (!digits || !narrationDigits.includes(digits)) {
-      rejected.push({
-        scene: s.scene_number || i + 1,
-        stat,
-        reason: "Not verified inside current scene narration.",
-      });
-      s.ai_elements.primary_stat = null;
-      s.ai_elements.stat_label = "";
-    } else {
-      // Mark exact binding to current video & scene
-      s.ai_elements.stat_bound_job = script.job_id || null;
-      s.ai_elements.stat_bound_scene = s.scene_number || i + 1;
-      s.ai_elements.is_year =
-        s.ai_elements.is_year === true ||
-        /^(1[0-9]{3}|20[0-9]{2}|2100)$/.test(String(stat).trim());
-    }
-  }
-
-  return {
-    valid: rejected.length === 0,
-    rejected,
-  };
+// Compare complete tokens, including the sign, currency, magnitude and unit.
+// Never join digits from separate words or use generated labels as evidence.
+function tokens(text) {
+  const normalized = String(text ?? "").normalize("NFKC").toLowerCase()
+    .replace(/[०-९]/g, c => String(c.charCodeAt(0) - 2406))
+    .replace(/−/g, "-").replace(/\bpercent\b/g, "%");
+  const pattern = /(?<![\p{L}\p{N}])(?:[$€£₹]\s*)?[+-]?\d+(?:[.,]\d+)*(?:\s*(?:[%+]|(?:million|billion|thousand|crore|lakh|years?|days?|hrs?|km|ms|kg|x|k|m|b)\b|प्रतिशत|करोड़|लाख))?/gu;
+  return (normalized.match(pattern) || []).map(s => s.replace(/\s/g, "").replace(/,(?=\d{3}(?!\d))/g, ""));
 }
 
-module.exports = {
-  validateSceneStatistics,
-};
+function supported(value, scene) {
+  const numbers = tokens(value);
+  const source = tokens(scene?.narration);
+  return numbers.length > 0 && numbers.every(n => source.includes(n));
+}
+
+function validateSceneStatistics(script = {}) {
+  const rejected = [];
+  for (const [i, s] of (script.scenes || []).entries()) {
+    const scene = s.scene_number || i + 1;
+    function check(value) {
+      if (supported(value, s)) return true;
+      rejected.push({ scene, stat: value, reason: "Missing exact number or unit in narration" });
+      return false;
+    }
+    if (tokens(s.on_screen_text).length && !check(s.on_screen_text)) s.on_screen_text = "";
+    const ai = s.ai_elements;
+    if (!ai) continue;
+    if (ai.primary_stat != null && (!check(ai.primary_stat) || tokens(ai.primary_stat).length !== 1)) {
+      ai.primary_stat = null;
+      ai.stat_label = "";
+      ai.is_year = false;
+    }
+    if (ai.primary_stat != null) {
+      ai.stat_bound_job = script.job_id;
+      ai.stat_bound_scene = scene;
+    }
+    const safeLabel = text => !tokens(text).length || check(text);
+    if (!safeLabel(ai.stat_label)) ai.stat_label = "";
+    if (Array.isArray(ai.keywords)) ai.keywords = ai.keywords.filter(safeLabel);
+    if (Array.isArray(ai.chart_data)) {
+      ai.chart_data = ai.chart_data.filter(d => d && Number.isFinite(d.value) &&
+        check(d.value) && safeLabel(d.label) &&
+        String(s.narration).toLowerCase().includes(String(d.label).toLowerCase()));
+    }
+  }
+  return { valid: !rejected.length, rejected };
+}
+module.exports = { validateSceneStatistics, supported };

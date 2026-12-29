@@ -11,6 +11,9 @@ function hexLuminance(hex) {
 
 function buildVisualFingerprint(identity) {
   const core = {
+    objectIds: [...new Set(identity.visuals?.objectIds || [])],
+    assetIds: [...new Set(identity.visuals?.assetIds || [])],
+    layoutIds: identity.visuals?.layoutIds || [],
     styleId: identity.visualStyle?.id || "default",
     paletteId: identity.palette?.id || "default",
     introStyle: identity.introStyle || "horizontal-panels",
@@ -24,7 +27,7 @@ function buildVisualFingerprint(identity) {
   };
 
   const hash = hashSeed(
-    `${core.styleId}|${core.paletteId}|${core.introStyle}|${core.bgFamily}|${core.cameraBias}`
+    JSON.stringify(core)
   ).toString(16);
 
   return {

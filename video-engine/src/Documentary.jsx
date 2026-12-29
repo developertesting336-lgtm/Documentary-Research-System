@@ -82,7 +82,7 @@ export function Documentary({ script }) {
   const palette = resolveVideoTheme(script);
 
   return (
-    <AbsoluteFill style={{ backgroundColor: palette.bgA }}>
+    <AbsoluteFill key={script.job_id || script.video_seed} style={{ backgroundColor: palette.bgA }}>
       <AbsoluteFill style={{ opacity: masterOpacity }}>
         {introFrames > 0 && (
           <Sequence from={0} durationInFrames={introFrames} name="Documentary Intro">
@@ -104,7 +104,7 @@ export function Documentary({ script }) {
 
         {timeline.map((entry, index) => (
           <Sequence
-            key={entry.scene.scene_number || index}
+            key={index}
             from={introFrames + entry.from}
             durationInFrames={entry.durationInFrames}
             name={`Scene ${entry.scene.scene_number || index + 1}: ${

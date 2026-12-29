@@ -26,7 +26,7 @@ export function DynamicEnvironment({
 
   // Pick a distinct sub-style per scene using the video seed (never repeats previous scene)
   const seedOffset = new SeededRandom(scene?.video_seed || "framewrite").int(0, 3);
-  const styleVariant = (sceneIndex + seedOffset) % 4;
+  const styleVariant = scene?.environment_variant ?? ((sceneIndex + seedOffset) % 4);
   const panX = rig.camX * 0.45;
   const glowOpacity = Math.min(0.55, rig.glow + 0.12);
 

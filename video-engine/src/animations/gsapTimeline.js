@@ -64,6 +64,7 @@ export function sampleCameraRig(
   tl.to(state, { glow: 0.24, duration: dur * 0.55, ease: "sine.inOut" }, dur * 0.45);
 
   tl.time(t);
+  tl.kill();
   return state;
 }
 
@@ -107,6 +108,7 @@ export function sampleSceneTransition(timeSec, durationSec, mode = "fade", fadeS
   );
 
   tl.time(t);
+  tl.kill();
   return state;
 }
 
@@ -123,5 +125,6 @@ export function sampleGsapEase(timeSec, startSec, durationSec, ease = "power3.ou
     Math.max(0, startSec)
   );
   tl.time(Math.max(0, timeSec));
+  tl.kill();
   return state.value;
 }

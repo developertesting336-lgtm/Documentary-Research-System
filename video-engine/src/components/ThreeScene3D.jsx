@@ -70,8 +70,8 @@ export function ThreeScene3D({ scene, sceneIndex = 0, palette, durationInFrames 
 
   const particles = useMemo(() => {
     const cap = bgPlan.layers?.midground?.particleCount || 96;
-    return buildSeededParticles(`${bgPlan.behaviour.id}-${sceneIndex}-${bgPlan.mirrorX}`, Math.min(120, cap));
-  }, [bgPlan, sceneIndex]);
+    return buildSeededParticles(`${scene?.video_seed}-${bgPlan.behaviour.id}-${sceneIndex}-${bgPlan.mirrorX}`, Math.min(120, cap));
+  }, [bgPlan, sceneIndex, scene?.video_seed]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -98,6 +98,7 @@ export function ThreeScene3D({ scene, sceneIndex = 0, palette, durationInFrames 
     const dissolveFade =
       beat.role === "dissolve" ? 1 - beat.localProgress * 0.35 : 1;
 
+    ctx.save();
     ctx.clearRect(0, 0, w, h);
 
     // === LAYER 5: DYNAMIC MOVING LIGHTING ===
@@ -495,6 +496,8 @@ export function ThreeScene3D({ scene, sceneIndex = 0, palette, durationInFrames 
         ctx.fill();
       }
     }
+    ctx.restore();
+    return () => ctx.clearRect(0, 0, w, h);
   }, [frame, fps, palette, bgPlan, cameraCurve, particles, durationInFrames]);
 
   return (

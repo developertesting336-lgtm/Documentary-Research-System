@@ -141,7 +141,7 @@ function getAudioDurationSeconds(filePath) {
  * Generates a smooth neural female voiceover via Python Edge TTS (MP3),
  * falling back to Windows System.Speech Female voice (WAV) if offline.
  */
-function generateLocalVoiceoverForScene(scene, index) {
+function generateLocalVoiceoverForScene(scene, index, runId) {
   const narration = normalizeNarration(scene?.narration);
   if (!narration) return null;
 
@@ -149,7 +149,7 @@ function generateLocalVoiceoverForScene(scene, index) {
     fs.mkdirSync(AUDIO_DIR, { recursive: true });
   }
 
-  const num = scene.scene_number || index + 1;
+  const num = runId ? runId + "-" + (index + 1) : index + 1;
   const voice =
     scene.voice ||
     (isHindiText(narration) ? HINDI_FEMALE_VOICE : ENGLISH_FEMALE_VOICE);

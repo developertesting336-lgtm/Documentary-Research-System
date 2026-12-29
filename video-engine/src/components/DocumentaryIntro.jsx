@@ -55,6 +55,7 @@ export function DocumentaryIntro({
   tl.to(state, { textP: 1, duration: 0.9, ease: "power4.out" }, 0.35);
   tl.to(state, { outP: 1, duration: 0.55, ease: "power2.in" }, Math.max(1.5, durSec - 0.55));
   tl.time(Math.max(0, Math.min(durSec, t)));
+  tl.kill();
 
   const opacity = 1 - state.outP;
   const titleFontSize = getAutoTitleSize(title);

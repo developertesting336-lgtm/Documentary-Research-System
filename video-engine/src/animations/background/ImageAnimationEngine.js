@@ -167,6 +167,7 @@ function sampleImageAnimation(styleId, timeSec, durationSec) {
   }
 
   tl.time(t);
+  tl.kill();
   return state;
 }
 
