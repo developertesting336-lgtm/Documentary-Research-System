@@ -31,6 +31,7 @@ function parseArgs(argv) {
     presenterMode: process.env.PRESENTER_MODE || "disabled",
     syncDurations: true,
     resolution: process.env.VIDEO_RESOLUTION || "720p",
+    fps: Number(process.env.VIDEO_FPS || 30),
     seed: null,
   };
 
@@ -55,6 +56,8 @@ function parseArgs(argv) {
       args.presenterMode = "enabled";
     } else if (token === "--no-presenter") {
       args.presenterMode = "disabled";
+    } else if (token === "--fps") {
+      args.fps = Number(argv[++i]);
     } else if (token === "--1080p") {
       args.resolution = "1080p";
     } else if (token === "--seed" && argv[i + 1]) {
@@ -70,6 +73,7 @@ function parseArgs(argv) {
     }
   }
 
+  if (![30, 60].includes(args.fps)) throw new Error("Choose --fps 30 or --fps 60");
   return args;
 }
 
@@ -258,7 +262,7 @@ async function main(runId) {
     webpackOverride: (config) => config,
   });
 
-  const inputProps = { script };
+  const inputProps = { script, fps: args.fps };
 
   console.log(`Selecting composition "${args.composition}"...`);
   const composition = await selectComposition({
@@ -314,6 +318,7 @@ async function main(runId) {
     title: script.title,
     seed: videoSeed,
     resolution: args.resolution,
+    fps: composition.fps,
     visualIdentity: {
       style: visualIdentity.visualStyle.id,
       palette: visualIdentity.palette.id,
@@ -334,6 +339,7 @@ async function main(runId) {
     qualityCheckIssues: qcIssues,
     scenes: script.scenes.map((s, idx) => ({
       sceneNumber: s.scene_number || idx + 1,
+      topicShots: s.topicShots || [],
       durationSeconds: s.duration_seconds,
       behaviour: s.bg_plan?.behaviour?.id || null,
       family: s.bg_plan?.behaviour?.family || null,

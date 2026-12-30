@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { getCameraTransform } from "../animations/motion";
 
 const PARTICLE_SEEDS = Array.from({ length: 24 }, (_, i) => ({
@@ -21,6 +21,8 @@ export function ProceduralBackdrop({
   durationInFrames,
 }) {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const motionFrame = frame * 30 / fps;
   const cameraTransform = getCameraTransform(
     frame,
     durationInFrames,
@@ -28,7 +30,7 @@ export function ProceduralBackdrop({
   );
 
   const gridOffset = interpolate(frame, [0, Math.max(1, durationInFrames)], [0, 128]);
-  const pulse = interpolate(Math.sin(frame * 0.055), [-1, 1], [0.88, 1.14]);
+  const pulse = interpolate(Math.sin(motionFrame * 0.055), [-1, 1], [0.88, 1.14]);
   const sweepX = interpolate(frame, [0, Math.max(1, durationInFrames)], [-30, 120]);
 
   return (
@@ -97,8 +99,8 @@ export function ProceduralBackdrop({
         />
 
         {PARTICLE_SEEDS.map((p) => {
-          const yDrift = (p.y - frame * p.speed * 0.14 + 100) % 100;
-          const xDrift = p.x + Math.sin(frame * 0.03 + p.id) * 1.6;
+          const yDrift = ((p.y - motionFrame * p.speed * 0.14) % 100 + 100) % 100;
+          const xDrift = p.x + Math.sin(motionFrame * 0.03 + p.id) * 1.6;
           return (
             <div
               key={p.id}

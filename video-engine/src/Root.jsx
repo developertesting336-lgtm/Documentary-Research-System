@@ -22,15 +22,16 @@ export function RemotionRoot() {
         }}
         calculateMetadata={({ props }) => {
           const script = props?.script || defaultScript;
-          const timeline = computeSceneFrames(script, DEFAULT_FPS);
-          const introFrames = getIntroFrames(script, DEFAULT_FPS);
+          const fps = props.fps === 60 ? 60 : DEFAULT_FPS;
+          const timeline = computeSceneFrames(script, fps);
+          const introFrames = getIntroFrames(script, fps);
           const totalFrames =
             introFrames +
             timeline.reduce((sum, entry) => sum + entry.durationInFrames, 0);
 
           return {
-            durationInFrames: Math.max(DEFAULT_FPS, totalFrames),
-            fps: DEFAULT_FPS,
+            durationInFrames: Math.max(fps, totalFrames),
+            fps,
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,
           };

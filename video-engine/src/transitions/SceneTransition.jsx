@@ -14,7 +14,7 @@ export function SceneTransition({
   transition = "fade",
   sceneIndex = 0,
   videoSeed = "framewrite",
-  fadeFrames = 12,
+  fadeSeconds = 0.4,
 }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -27,9 +27,9 @@ export function SceneTransition({
   const mode = chooseTransitionStyle(sceneIndex, rawMode, videoSeed);
   const timeSec = frame / Math.max(1, fps);
   const durSec = durationInFrames / Math.max(1, fps);
-  const fadeSec = fadeFrames / Math.max(1, fps);
 
-  const tr = sampleTransition(mode, timeSec, durSec, fadeSec);
+
+  const tr = sampleTransition(mode, timeSec, durSec, fadeSeconds);
   const transform =
     tr.x || tr.y || tr.scale !== 1
       ? `translate3d(${tr.x.toFixed(1)}px, ${tr.y.toFixed(1)}px, 0) scale(${tr.scale.toFixed(4)})`

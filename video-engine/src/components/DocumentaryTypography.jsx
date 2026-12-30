@@ -55,7 +55,7 @@ export function DocumentaryTypography({
         : `linear-gradient(to ${align === "left" ? "right" : "left"}, #040811cc, #04081166 54%, transparent)`,
       color: "#fffdf8", textAlign: align, fontFamily: "Arial, sans-serif",
     }}>
-      <div style={{ width: align === "center" ? 1440 : 1140, display: "flex",
+      <div style={{ width: scene.topicShots?.length ? 920 : align === "center" ? 1440 : 1140, display: "flex",
         flexDirection: "column", alignItems: anchor }}>
         <div style={{ display: "flex", alignItems: "center", gap: 24,
           flexDirection: align === "right" ? "row-reverse" : "row", marginBottom: 28,

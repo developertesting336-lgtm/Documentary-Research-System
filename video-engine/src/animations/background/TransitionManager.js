@@ -28,7 +28,8 @@ const TRANSITION_STYLES = [
 
 function chooseTransitionStyle(sceneIndex = 0, requested = "", seed = "framewrite") {
   const raw = String(requested || "").toLowerCase().trim();
-  if (raw && raw !== "fade" && raw !== "dissolve" && TRANSITION_STYLES.includes(raw)) {
+  if (raw === "fade" || raw === "dissolve") return "fade";
+  if (TRANSITION_STYLES.includes(raw)) {
     return raw;
   }
   let h = 0;
@@ -36,7 +37,8 @@ function chooseTransitionStyle(sceneIndex = 0, requested = "", seed = "framewrit
   for (let i = 0; i < s.length; i += 1) {
     h = (h * 33 + s.charCodeAt(i)) >>> 0;
   }
-  return TRANSITION_STYLES[(h + sceneIndex) % TRANSITION_STYLES.length];
+  const gentle = ["fade", "zoom-in", "slide-left", "slide-right", "depth-push"];
+  return gentle[(h + sceneIndex) % gentle.length];
 }
 
 function sampleTransition(mode, timeSec, durationSec, fadeSec = 0.42) {

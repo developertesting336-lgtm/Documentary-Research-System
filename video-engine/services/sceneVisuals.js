@@ -1,3 +1,4 @@
+const { topicShots } = require("../src/animations/topicShots");
 const { planStory } = require("../src/animations/storyPlanner");
 const { getAllBehaviours } = require("../src/animations/background/AnimationRegistry");
 const { SeededRandom } = require("../src/animations/background/SeededRandom");
@@ -27,11 +28,26 @@ function planSceneVisuals(script, recent, seed) {
       objectIds.push(...scene.storyShots.map(s => "story:" + s.art));
       continue;
     }
+    scene.topicShots = topicShots(scene, script.title || script.environment_type, blocked);
+    if (scene.topicShots.length) {
+      for (const shot of scene.topicShots) {
+        const id = "model:" + shot.model;
+        if (shot.model && !objectIds.includes(id)) objectIds.push(id);
+      }
+      // Leave the opposite side clear for the 3D subject.
+      if (ai.layout_mode === "center-hero") {
+        const split = layouts.slice(1).filter(id => id !== previous.layoutIds?.[index]);
+        ai.layout_mode = split.find(id => id !== layoutIds[index - 1]) || split[0];
+        layoutIds[index] = ai.layout_mode;
+      }
+    }
     const env = String(ai.environment_type || script.environment_type || "general").toLowerCase();
     const available = Array.from({ length: variants.get(env) || 0 }, (_, i) => i)
       .filter(i => !blocked.has(env + ":" + i));
     const unused = available.filter(i => !objectIds.includes(env + ":" + i));
-    if (available.length) {
+    if (scene.topicShots.length) {
+      ai.environment_type = "general";
+    } else if (available.length) {
       scene.environment_variant = rng.pick(unused.length ? unused : available);
       objectIds.push(env + ":" + scene.environment_variant);
     } else {

@@ -1,5 +1,5 @@
 /**
- * Divides longer scenes into dynamic visual beats (~4–7 seconds each)
+ * Divides longer scenes into dynamic visual beats (~3–5 seconds each)
  * so the background continuously evolves instead of staying frozen on one look.
  */
 const BEAT_TEMPLATES = [
@@ -11,16 +11,16 @@ const BEAT_TEMPLATES = [
 ];
 
 function planVisualBeats(durationSeconds = 10, wordTimings = []) {
-  const dur = Math.max(2, Number(durationSeconds) || 10);
+  const dur = Math.max(1, Number(durationSeconds) || 10);
 
-  if (dur <= 6.5) {
+  if (dur < 6) {
     return [
       { index: 0, startSec: 0, endSec: dur, role: "reveal", label: BEAT_TEMPLATES[0].label },
     ];
   }
 
-  // Target ~4.5–6s per visual beat
-  const targetBeatCount = Math.max(2, Math.min(5, Math.round(dur / 4.8)));
+  // Keep longer chapters moving too.
+  const targetBeatCount = Math.max(2, Math.round(dur / 4));
   const beatDur = dur / targetBeatCount;
 
   const beats = [];
@@ -31,10 +31,13 @@ function planVisualBeats(durationSeconds = 10, wordTimings = []) {
     // Gently snap intermediate beat boundaries near a nearby spoken word boundary
     if (i < targetBeatCount - 1 && Array.isArray(wordTimings) && wordTimings.length > 0) {
       const targetMs = endSec * 1000;
-      const nearby = wordTimings.find((w) => Math.abs(Number(w.offset_ms) - targetMs) < 420);
+      const nearby = wordTimings.reduce((best, w) => {
+        const distance = Math.abs(Number(w.offset_ms) - targetMs);
+        return distance < (best ? Math.abs(Number(best.offset_ms) - targetMs) : 380) ? w : best;
+      }, null);
       if (nearby) {
         const snapped = Number((Number(nearby.offset_ms) / 1000).toFixed(2));
-        if (snapped > startSec + 1.5 && snapped < dur - 1.2) {
+        if (snapped >= (beats.at(-1)?.endSec || 0) + 3 && snapped <= dur - 3) {
           endSec = snapped;
         }
       }

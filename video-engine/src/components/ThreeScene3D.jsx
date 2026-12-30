@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import { SeededRandom } from "../animations/background/SeededRandom";
@@ -73,7 +73,7 @@ export function ThreeScene3D({ scene, sceneIndex = 0, palette, durationInFrames 
     return buildSeededParticles(`${scene?.video_seed}-${bgPlan.behaviour.id}-${sceneIndex}-${bgPlan.mirrorX}`, Math.min(120, cap));
   }, [bgPlan, sceneIndex, scene?.video_seed]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -94,7 +94,8 @@ export function ThreeScene3D({ scene, sceneIndex = 0, palette, durationInFrames 
     // Sample CatmullRomCurve3 camera path via paused GSAP timeline
     const cam = sampleCameraPath(cameraCurve, t, durSec, bgPlan.easing || "power2.inOut");
     const beat = getActiveBeat(bgPlan.beats, t);
-    const beatPulse = beat.role === "assemble" ? 1.15 : beat.role === "focus" ? 1.25 : 1.0;
+    const peak = beat.role === "assemble" ? 0.15 : beat.role === "focus" ? 0.25 : 0;
+    const beatPulse = 1 + peak * Math.sin(Math.PI * beat.localProgress) ** 2;
     const dissolveFade =
       beat.role === "dissolve" ? 1 - beat.localProgress * 0.35 : 1;
 

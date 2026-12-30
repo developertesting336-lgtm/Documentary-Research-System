@@ -65,13 +65,13 @@ export function Documentary({ script }) {
   );
 
   // Smooth cinema fade-in & closing fade-to-black
-  const globalFadeIn = interpolate(frame, [0, 18], [0, 1], {
+  const globalFadeIn = interpolate(frame, [0, fps * 0.6], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
   const globalFadeOut = interpolate(
     frame,
-    [Math.max(0, durationInFrames - 22), durationInFrames],
+    [Math.max(0, durationInFrames - fps * 22 / 30), durationInFrames],
     [1, 0],
     {
       extrapolateLeft: "clamp",

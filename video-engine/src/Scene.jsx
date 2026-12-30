@@ -1,3 +1,5 @@
+import { topicShots } from "./animations/topicShots";
+import { TopicStage } from "./components/TopicStage";
 import { StoryCanvas } from "./components/StoryCanvas";
 import React from "react";
 import { AbsoluteFill, Audio, staticFile } from "remotion";
@@ -14,7 +16,7 @@ import { DocumentaryTypography } from "./components/DocumentaryTypography";
  * zero floating keyword clutter.
  */
 export function Scene({
-  scene,
+  scene: inputScene,
   sceneIndex,
   totalScenes,
   documentaryTitle,
@@ -22,9 +24,19 @@ export function Scene({
   palette: videoPalette,
   environmentType = "general",
 }) {
+  // Studio can load a raw script without the Node export planner.
+  const scene = React.useMemo(() => {
+    if (inputScene.topicShots || inputScene.storyShots?.length) return inputScene;
+    const shots = topicShots(inputScene, documentaryTitle || environmentType);
+    if (!shots.length) return inputScene;
+    const layout_mode = sceneIndex % 2 ? "split-right" : "split-left";
+    return { ...inputScene, topicShots: shots,
+      ai_elements: { ...inputScene.ai_elements, layout_mode } };
+  }, [inputScene, documentaryTitle, environmentType, sceneIndex]);
   const palette = videoPalette || getScenePalette(sceneIndex);
   const resolvedEnvironment =
     scene?.ai_elements?.environment_type || environmentType || "general";
+  const subjects = scene.topicShots?.length > 0;
   const audioSrc = scene.audio_file
     ? staticFile(`audio/${scene.audio_file}`)
     : null;
@@ -35,7 +47,6 @@ export function Scene({
       transition={scene.transition || "fade"}
       sceneIndex={sceneIndex}
       videoSeed={scene.video_seed || "framewrite"}
-      fadeFrames={12}
     >
       <AbsoluteFill>
         {scene.storyShots?.length ? (
@@ -54,21 +65,25 @@ export function Scene({
             />
 
             {/* Topic-specific procedural 3D environment with multi-style variation */}
-            <DynamicEnvironment
+            {!subjects && <DynamicEnvironment
               environmentType={resolvedEnvironment}
               palette={palette}
               scene={scene}
               sceneIndex={sceneIndex}
               durationInFrames={durationInFrames}
-            />
+            />}
 
             {/* 50-preset non-rotational Three.js + GSAP multi-layer background engine */}
-            <ThreeScene3D
-              scene={scene}
-              sceneIndex={sceneIndex}
-              palette={palette}
-              durationInFrames={durationInFrames}
-            />
+            <AbsoluteFill style={{ opacity: subjects ? 0.38 : 1 }}>
+              <ThreeScene3D
+                scene={scene}
+                sceneIndex={sceneIndex}
+                palette={palette}
+                durationInFrames={durationInFrames}
+              />
+            </AbsoluteFill>
+            {subjects && <TopicStage shots={scene.topicShots} align={scene.ai_elements.layout_mode}
+              palette={palette} durationInFrames={durationInFrames} index={sceneIndex} />}
 
             {/* Word reveals & animated data visualizations */}
             <DocumentaryTypography
