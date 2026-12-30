@@ -4,7 +4,7 @@ function tokens(text) {
   const normalized = String(text ?? "").normalize("NFKC").toLowerCase()
     .replace(/[०-९]/g, c => String(c.charCodeAt(0) - 2406))
     .replace(/−/g, "-").replace(/\bpercent\b/g, "%");
-  const pattern = /(?<![\p{L}\p{N}])(?:[$€£₹]\s*)?[+-]?\d+(?:[.,]\d+)*(?:\s*(?:[%+]|(?:million|billion|thousand|crore|lakh|years?|days?|hrs?|km|ms|kg|x|k|m|b)\b|प्रतिशत|करोड़|लाख))?/gu;
+  const pattern = /(?<![\p{L}\p{N}])(?:[$€£₹]\s*)?[+-]?(?:\d{3}0s\b|\d+(?:[.,]\d+)*)(?:\s*(?:[%+]|(?:million|billion|thousand|crore|lakh|years?|days?|hrs?|km|ms|kg|x|k|m|b)\b|प्रतिशत|करोड़|लाख))?/gu;
   return (normalized.match(pattern) || []).map(s => s.replace(/\s/g, "").replace(/,(?=\d{3}(?!\d))/g, ""));
 }
 

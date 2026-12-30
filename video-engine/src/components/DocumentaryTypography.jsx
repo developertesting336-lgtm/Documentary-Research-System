@@ -1,3 +1,4 @@
+import { completeLine } from "../animations/storyPlanner";
 import { supported } from "../animations/identity/StatisticsValidator";
 import React from "react";
 import {
@@ -193,13 +194,7 @@ export function DocumentaryTypography({
   const paddedTotal = totalScenes ? String(totalScenes).padStart(2, "0") : "";
 
   // Extract a crisp short supporting line from narration to balance split layouts
-  const supportPhrase = (() => {
-    const raw = String(scene?.narration || "").replace(/\s+/g, " ").trim();
-    if (!raw) return String(sectionTitle || "").trim();
-    const first = raw.split(/(?<=[.!?।])\s+/)[0] || raw;
-    const words = first.split(/\s+/).filter(Boolean);
-    return words.length <= 16 ? first : words.slice(0, 15).join(" ");
-  })();
+  const supportPhrase = completeLine(scene?.narration, 78) || sectionTitle || "";
   const supportWords = supportPhrase.split(/\s+/).filter(Boolean);
 
   // Subtle scrolling kinetic ticker strip at bottom edge

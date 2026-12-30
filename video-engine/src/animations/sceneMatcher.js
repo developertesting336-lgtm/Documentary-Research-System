@@ -149,7 +149,7 @@ export function extractScriptElements(scene) {
 
   // 1. Extract a standout stat/number/year if mentioned in narration or on-screen text
   const statRegex =
-    /(?:\$|€|£|₹)?\b\d{1,4}(?:[.,]\d+)?(?:\s?(?:%|percent|billion|million|thousand|x|k|m|b|km|ms|hrs?|years?|days?))?\b/gi;
+    /(?:\$|€|£|₹)?\b(?:\d{3}0s\b|\d{1,4})(?:[.,]\d+)?(?:\s?(?:%|percent|billion|million|thousand|x|k|m|b|km|ms|hrs?|years?|days?))?\b/gi;
   const rawStats = `${onScreen} ${narration}`.match(statRegex) || [];
   const filteredStats = rawStats
     .map((s) => s.trim())

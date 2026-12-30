@@ -1,3 +1,4 @@
+import { StoryCanvas } from "./components/StoryCanvas";
 import React from "react";
 import { AbsoluteFill, Audio, staticFile } from "remotion";
 import { getScenePalette } from "./animations/motion";
@@ -37,43 +38,51 @@ export function Scene({
       fadeFrames={12}
     >
       <AbsoluteFill>
-        {/* 100% procedural atmospheric backdrop (no photos) */}
-        <ProceduralBackdrop
-          palette={palette}
-          sceneIndex={sceneIndex}
-          cameraMovement={scene.camera_movement}
-          durationInFrames={durationInFrames}
-        />
+        {scene.storyShots?.length ? (
+          <StoryCanvas
+            shots={scene.storyShots}
+            durationInFrames={durationInFrames}
+          />
+        ) : (
+          <>
+            {/* 100% procedural atmospheric backdrop (no photos) */}
+            <ProceduralBackdrop
+              palette={palette}
+              sceneIndex={sceneIndex}
+              cameraMovement={scene.camera_movement}
+              durationInFrames={durationInFrames}
+            />
 
-        {/* Topic-specific procedural 3D environment with multi-style variation */}
-        <DynamicEnvironment
-          environmentType={resolvedEnvironment}
-          palette={palette}
-          scene={scene}
-          sceneIndex={sceneIndex}
-          durationInFrames={durationInFrames}
-        />
+            {/* Topic-specific procedural 3D environment with multi-style variation */}
+            <DynamicEnvironment
+              environmentType={resolvedEnvironment}
+              palette={palette}
+              scene={scene}
+              sceneIndex={sceneIndex}
+              durationInFrames={durationInFrames}
+            />
 
-        {/* 50-preset non-rotational Three.js + GSAP multi-layer background engine */}
-        <ThreeScene3D
-          scene={scene}
-          sceneIndex={sceneIndex}
-          palette={palette}
-          durationInFrames={durationInFrames}
-        />
+            {/* 50-preset non-rotational Three.js + GSAP multi-layer background engine */}
+            <ThreeScene3D
+              scene={scene}
+              sceneIndex={sceneIndex}
+              palette={palette}
+              durationInFrames={durationInFrames}
+            />
 
-        {/* 35-preset GSAP kinetic typography & animated data visualizations */}
-        <DocumentaryTypography
-          scene={scene}
-          documentaryTitle={documentaryTitle}
-          sceneNumber={scene.scene_number || sceneIndex + 1}
-          totalScenes={totalScenes}
-          sectionTitle={scene.section_title || `Scene ${sceneIndex + 1}`}
-          onScreenText={scene.on_screen_text}
-          palette={palette}
-          durationInFrames={durationInFrames}
-        />
-
+            {/* 35-preset GSAP kinetic typography & animated data visualizations */}
+            <DocumentaryTypography
+              scene={scene}
+              documentaryTitle={documentaryTitle}
+              sceneNumber={scene.scene_number || sceneIndex + 1}
+              totalScenes={totalScenes}
+              sectionTitle={scene.section_title || `Scene ${sceneIndex + 1}`}
+              onScreenText={scene.on_screen_text}
+              palette={palette}
+              durationInFrames={durationInFrames}
+            />
+          </>
+        )}
         {audioSrc ? <Audio src={audioSrc} /> : null}
       </AbsoluteFill>
     </SceneTransition>

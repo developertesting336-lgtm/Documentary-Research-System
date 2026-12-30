@@ -196,8 +196,8 @@ async function main(runId) {
     qualityTier: process.env.GPU_QUALITY_TIER || "balanced",
   });
   const bgPlan = bgManager.planDocumentary(script);
-  for (const { behaviour } of bgPlan.scenes) {
-    visuals.objectIds.push(behaviour.renderer);
+  for (const { behaviour, sceneIndex } of bgPlan.scenes) {
+    if (!script.scenes[sceneIndex].storyShots?.length) visuals.objectIds.push(behaviour.renderer);
   }
   delete visuals.excludeIds;
   const visualIdentity = generateUniqueVisualIdentity({

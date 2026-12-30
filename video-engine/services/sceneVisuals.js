@@ -1,8 +1,10 @@
+const { planStory } = require("../src/animations/storyPlanner");
 const { getAllBehaviours } = require("../src/animations/background/AnimationRegistry");
 const { SeededRandom } = require("../src/animations/background/SeededRandom");
 
 function planSceneVisuals(script, recent, seed) {
   const rng = new SeededRandom("visuals:" + seed);
+  const paletteOffset = rng.int(0, 7);
   const previous = recent.at(-1)?.fingerprint || {};
   const blocked = new Set(previous.objectIds || []);
   for (const group of equivalent) {
@@ -19,6 +21,12 @@ function planSceneVisuals(script, recent, seed) {
     const choices = layouts.filter(id => id !== previous.layoutIds?.[index] && id !== layoutIds.at(-1));
     ai.layout_mode = choices.includes(ai.layout_mode) ? ai.layout_mode : rng.pick(choices);
     layoutIds.push(ai.layout_mode);
+    scene.storyShots = planStory(script,scene,index,blocked,rng);
+    if (scene.storyShots.length) {
+      for (const shot of scene.storyShots) shot.paletteIndex = (shot.chapter + paletteOffset) % 8;
+      objectIds.push(...scene.storyShots.map(s => "story:" + s.art));
+      continue;
+    }
     const env = String(ai.environment_type || script.environment_type || "general").toLowerCase();
     const available = Array.from({ length: variants.get(env) || 0 }, (_, i) => i)
       .filter(i => !blocked.has(env + ":" + i));

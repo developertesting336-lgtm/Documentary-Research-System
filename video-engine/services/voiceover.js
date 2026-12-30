@@ -24,6 +24,11 @@ function isHindiText(text) {
 }
 
 function normalizeNarration(text) {
+  if (!isHindiText(text)) {
+    const decades = ["", "tens", "twenties", "thirties", "forties", "fifties", "sixties", "seventies", "eighties", "nineties"];
+    text = String(text || "").replace(/\b(18|19|20)([1-9])0s\b/gi, (_, century, decade) =>
+      ({18: "eighteen", 19: "nineteen", 20: "twenty"})[century] + " " + decades[decade]);
+  }
   return String(text || "")
     .replace(/[\r\n\t]+/g, " ")
     .replace(/\s{2,}/g, " ")
@@ -264,6 +269,7 @@ function clearGeneratedVoiceovers() {
 }
 
 module.exports = {
+  normalizeNarration,
   generateLocalVoiceoverForScene,
   clearGeneratedVoiceovers,
   getAudioDurationSeconds,
