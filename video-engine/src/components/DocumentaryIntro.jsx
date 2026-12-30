@@ -3,20 +3,10 @@ import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remo
 import { gsap } from "gsap";
 import { SeededRandom } from "../animations/background/SeededRandom";
 
-const INTRO_STYLES = [
-  "sliding-panels",
-  "split-screen-h",
-  "curtain-v",
-  "kinetic-type",
-  "diagonal-wipe",
-  "layered-parallax",
-  "object-entrance",
-  "camera-flythrough",
-  "minimal-editorial",
-  "mask-reveal",
-  "staggered-blocks",
-  "color-sweep",
-];
+import {
+  UNIQUE_INTRO_STYLES as INTRO_STYLES,
+  resolveIntroStyle,
+} from "../animations/identity/UniqueIntroGenerator";
 
 function chooseIntroStyle(seed = "framewrite") {
   const rng = new SeededRandom(`intro:${seed}`);
@@ -47,8 +37,9 @@ export function DocumentaryIntro({
   const { fps } = useVideoConfig();
   const t = frame / Math.max(1, fps);
   const durSec = durationInFrames / Math.max(1, fps);
-  const style = requestedStyle || chooseIntroStyle(videoSeed);
+  const style = resolveIntroStyle(requestedStyle) || chooseIntroStyle(videoSeed);
 
+  const editorial = style === "minimal-editorial";
   const state = { p: 0, textP: 0, outP: 0 };
   const tl = gsap.timeline({ paused: true });
   tl.to(state, { p: 1, duration: Math.min(1.1, durSec * 0.35), ease: "power3.out" }, 0);
@@ -93,7 +84,9 @@ export function DocumentaryIntro({
                   flex: 1,
                   background: i % 2 === 0 ? palette.bgB : palette.bgA,
                   borderRight: `1px solid ${palette.accent}22`,
-                  transform: `translate3d(0, ${slide}%, 0)`,
+                  transform: style === "staggered-blocks"
+                    ? `translate3d(0, ${i % 2 ? -slide : slide}%, 0)`
+                    : `translate3d(${slide * 5}%, 0, 0)`,
                 }}
               />
             );
@@ -158,7 +151,9 @@ export function DocumentaryIntro({
                 width: `${28 - i * 4}%`,
                 height: 4,
                 background: `linear-gradient(90deg, transparent, ${i % 2 === 0 ? palette.accent : palette.secondary}, transparent)`,
-                transform: `translate3d(${(1 - state.p) * (i % 2 === 0 ? -180 : 180)}px, 0, 0)`,
+                transform: style === "object-entrance"
+                  ? `translateY(${(1 - state.p) * 180}px) rotate(-35deg) scaleX(${state.p})`
+                  : `translateX(${(1 - state.p) * (i % 2 === 0 ? -180 : 180)}px)`,
               }}
             />
           ))}
@@ -170,10 +165,10 @@ export function DocumentaryIntro({
         style={{
           display: "flex",
           flexDirection: "column",
-          alignItems: "center",
+          alignItems: editorial ? "flex-start" : "center",
           justifyContent: "center",
           padding: "0 110px",
-          textAlign: "center",
+          textAlign: editorial ? "left" : "center",
         }}
       >
         <div
@@ -195,7 +190,9 @@ export function DocumentaryIntro({
             fontFamily: "'Noto Sans Devanagari', Georgia, 'Times New Roman', serif",
             color: palette.highlight || "#f8fafc",
             opacity: state.textP,
-            transform: `translate3d(0, ${interpolate(state.textP, [0, 1], [38, 0]).toFixed(1)}px, 0) scale(${interpolate(state.textP, [0, 1], [style === "camera-flythrough" ? 1.18 : 0.94, 1]).toFixed(3)})`,
+            transform: style === "kinetic-type"
+              ? `translateX(${(state.textP - 1) * 280}px) skewX(${(1 - state.textP) * -12}deg)`
+              : `translate3d(0, ${interpolate(state.textP, [0, 1], [38, 0]).toFixed(1)}px, 0) scale(${interpolate(state.textP, [0, 1], [style === "camera-flythrough" ? 1.18 : 0.94, 1]).toFixed(3)})`,
             clipPath:
               style === "mask-reveal"
                 ? `inset(0 ${((1 - state.textP) * 100).toFixed(1)}% 0 0)`

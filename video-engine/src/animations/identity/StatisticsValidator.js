@@ -18,15 +18,15 @@ function validateSceneStatistics(script = {}) {
   const rejected = [];
   for (const [i, s] of (script.scenes || []).entries()) {
     const scene = s.scene_number || i + 1;
-    function check(value) {
-      if (supported(value, s)) return true;
+    function check(value, single = false) {
+      if ((!single || tokens(value).length === 1) && supported(value, s)) return true;
       rejected.push({ scene, stat: value, reason: "Missing exact number or unit in narration" });
       return false;
     }
     if (tokens(s.on_screen_text).length && !check(s.on_screen_text)) s.on_screen_text = "";
     const ai = s.ai_elements;
     if (!ai) continue;
-    if (ai.primary_stat != null && (!check(ai.primary_stat) || tokens(ai.primary_stat).length !== 1)) {
+    if (ai.primary_stat != null && !check(ai.primary_stat, true)) {
       ai.primary_stat = null;
       ai.stat_label = "";
       ai.is_year = false;
@@ -39,9 +39,18 @@ function validateSceneStatistics(script = {}) {
     if (!safeLabel(ai.stat_label)) ai.stat_label = "";
     if (Array.isArray(ai.keywords)) ai.keywords = ai.keywords.filter(safeLabel);
     if (Array.isArray(ai.chart_data)) {
-      ai.chart_data = ai.chart_data.filter(d => d && Number.isFinite(d.value) &&
-        check(d.value) && safeLabel(d.label) &&
-        String(s.narration).toLowerCase().includes(String(d.label).toLowerCase()));
+      // A value elsewhere in the scene does not establish a label/value pair.
+      const clauses = String(s.narration || "").toLowerCase().split(/[;।!?\n]|[,.](?!\d)/u);
+      ai.chart_data = ai.chart_data.filter(d => {
+        const label = String(d?.label || "").trim().toLowerCase();
+        if (!label || !Number.isFinite(d?.value) || !safeLabel(label)) return false;
+        const match = clauses.some(clause => {
+          const values = tokens(clause);
+          return clause.includes(label) && values.length === 1 && values[0] === String(d.value);
+        });
+        if (!match) rejected.push({ scene, stat: d.value, reason: "Unverified chart label/value pair" });
+        return match;
+      });
     }
   }
   return { valid: !rejected.length, rejected };

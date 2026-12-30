@@ -100,3 +100,32 @@ test("only publish verified MP4s and restore earlier output on history failure",
   await exportVideo(file, history, identity, render);
   assert.equal(history.commit.mock.callCount(), 1);
 });
+
+test("intro selection maps legacy presets and excludes the last four actual designs", () => {
+  const { resolveIntroStyle, chooseUniqueIntro, UNIQUE_INTRO_STYLES } = require("../src/animations/identity/UniqueIntroGenerator");
+  const { VISUAL_STYLES } = require("../src/animations/identity/VisualStyleRegistry");
+  const { SeededRandom } = require("../src/animations/background/SeededRandom");
+  const rng = new SeededRandom("intro");
+  const history = [];
+  assert.equal(UNIQUE_INTRO_STYLES.length, 12);
+  for (const style of VISUAL_STYLES) {
+    assert.ok(resolveIntroStyle(style.introBias));
+    const recent = new Set(history.slice(-4));
+    const chosen = chooseUniqueIntro(rng, style.introBias, recent);
+    assert.ok(UNIQUE_INTRO_STYLES.includes(chosen));
+    assert.ok(!recent.has(chosen));
+    history.push(chosen);
+  }
+  assert.notEqual(chooseUniqueIntro(rng, "sliding-panels", new Set(["horizontal-panels"])), "sliding-panels");
+});
+
+test("statistics cannot swap chart values or combine unrelated numbers", () => {
+  const scene = { narration: "Delhi 42, Mumbai 15.", ai_elements: {
+    primary_stat: "42 / 15",
+    chart_data: [{label: "Delhi", value: 15}, {label: "Mumbai", value: 15}],
+  }};
+  const result = validateSceneStatistics({scenes: [scene]});
+  assert.equal(result.rejected.length, 2);
+  assert.deepEqual(scene.ai_elements.chart_data, [{label: "Mumbai", value: 15}]);
+  assert.equal(scene.ai_elements.primary_stat, null);
+});
