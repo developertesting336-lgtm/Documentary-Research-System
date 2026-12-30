@@ -1,3 +1,4 @@
+import { KineticCanvas } from "./KineticCanvas";
 import { RevealText } from "./RevealText";
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
@@ -161,6 +162,10 @@ export function DocumentaryIntro({
         </AbsoluteFill>
       )}
 
+      <AbsoluteFill style={{opacity: .72, mixBlendMode: "screen"}}>
+        <KineticCanvas backgroundOnly seed={videoSeed} base={palette.bgA}
+          time={t} elapsed={t} duration={durSec} />
+      </AbsoluteFill>
       {/* Centered Editorial Title & Subtitle */}
       <AbsoluteFill
         style={{
