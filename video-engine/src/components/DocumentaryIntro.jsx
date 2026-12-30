@@ -1,3 +1,4 @@
+import { RevealText } from "./RevealText";
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { gsap } from "gsap";
@@ -180,50 +181,27 @@ export function DocumentaryIntro({
           }}
         />
 
-        <h1
-          style={{
-            margin: 0,
-            fontSize: titleFontSize,
-            lineHeight: 1.06,
-            fontWeight: 800,
-            letterSpacing: `${interpolate(state.textP, [0, 1], [0.06, -0.02]).toFixed(3)}em`,
-            fontFamily: "'Noto Sans Devanagari', Georgia, 'Times New Roman', serif",
-            color: palette.highlight || "#f8fafc",
-            opacity: state.textP,
-            transform: style === "kinetic-type"
-              ? `translateX(${(state.textP - 1) * 280}px) skewX(${(1 - state.textP) * -12}deg)`
-              : `translate3d(0, ${interpolate(state.textP, [0, 1], [38, 0]).toFixed(1)}px, 0) scale(${interpolate(state.textP, [0, 1], [style === "camera-flythrough" ? 1.18 : 0.94, 1]).toFixed(3)})`,
-            clipPath:
-              style === "mask-reveal"
-                ? `inset(0 ${((1 - state.textP) * 100).toFixed(1)}% 0 0)`
-                : undefined,
-            textShadow: `0 18px 48px ${palette.shadow || "rgba(0,0,0,0.75)"}`,
-            maxWidth: 1520,
-          }}
-        >
-          {title}
-        </h1>
-
-        {subtitle ? (
-          <p
-            style={{
-              margin: "24px 0 0",
-              maxWidth: 980,
-              fontSize: 28,
-              lineHeight: 1.38,
-              fontWeight: 500,
-              color: palette.accent,
-              fontFamily: "'Noto Sans Devanagari', Inter, system-ui, sans-serif",
-              opacity: interpolate(state.textP, [0.35, 1], [0, 0.9], {
-                extrapolateLeft: "clamp",
-                extrapolateRight: "clamp",
-              }),
-              transform: `translate3d(0, ${interpolate(state.textP, [0, 1], [18, 0]).toFixed(1)}px, 0)`,
-            }}
-          >
-            {subtitle}
-          </p>
-        ) : null}
+        <div style={{
+          width: "100%", maxWidth: 1510, color: "#fffdf6",
+          transform: style === "kinetic-type"
+            ? `translateX(${(state.textP - 1) * 180}px) skewX(${(state.textP - 1) * 8}deg)`
+            : `scale(${1 + 0.035 * t / durSec})`,
+          clipPath: style === "mask-reveal"
+            ? `inset(-10% ${100 * (1 - state.textP)}% -10% -5%)` : undefined,
+          transformOrigin: editorial ? "left center" : "center",
+          textShadow: "0 6px 28px #0009",
+        }}>
+          <RevealText text={title} size={titleFontSize + 14} height={480}
+            progress={(t - 0.16) / 1.12} />
+        </div>
+        {subtitle && subtitle !== title && subtitle.length <= 120 && (
+          <div style={{ width: "100%", maxWidth: 1260, marginTop: 28 }}>
+            <RevealText text={subtitle} size={48} height={202}
+              progress={(t - 0.96) / 0.88}
+              style={{ fontFamily: "Arial, 'Noto Sans Devanagari', sans-serif",
+                fontWeight: 500, color: palette.accent }} />
+          </div>
+        )}
 
         <div
           style={{

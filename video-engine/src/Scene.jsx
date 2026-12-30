@@ -70,7 +70,7 @@ export function Scene({
               durationInFrames={durationInFrames}
             />
 
-            {/* 35-preset GSAP kinetic typography & animated data visualizations */}
+            {/* Word reveals & animated data visualizations */}
             <DocumentaryTypography
               scene={scene}
               documentaryTitle={documentaryTitle}
