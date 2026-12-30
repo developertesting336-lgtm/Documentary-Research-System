@@ -4,9 +4,9 @@ import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import { buildModel } from "./topicModels.mjs";
 
-function studio(host) {
+function studio(host,software) {
   const canvas = document.createElement("canvas");
-  const context = canvas.getContext("webgl2", {
+  const context = !software && canvas.getContext("webgl2", {
     alpha: true, antialias: true, preserveDrawingBuffer: true,
   });
   // Software-only browsers can still project the same geometry and camera.
@@ -56,7 +56,7 @@ function studio(host) {
   };
 }
 
-export function TopicStage({ shots, align, palette, durationInFrames, index }) {
+export function TopicStage({ shots, align, palette, durationInFrames, index, software=false }) {
   const frame = useCurrentFrame();
   const host = useRef(null);
   const stage = useRef(null);
@@ -73,10 +73,10 @@ export function TopicStage({ shots, align, palette, durationInFrames, index }) {
     opacity *= fade(shot.endSec - time, 0, .32);
 
   useLayoutEffect(() => {
-    const instance = studio(host.current);
+    const instance = studio(host.current,software);
     stage.current = instance;
     return () => instance.dispose();
-  }, []);
+  }, [software]);
   useLayoutEffect(() => {
     // Continuous position and velocity across shot boundaries; no wall clock or accumulated deltas.
     stage.current.draw(shot.model, palette.accent, palette.secondary,

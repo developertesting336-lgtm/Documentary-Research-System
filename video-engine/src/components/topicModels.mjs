@@ -125,16 +125,45 @@ export function buildModel(kind, accent, secondary) {
       group.userData.pose = u => lines.forEach((m,i)=>{m.scale.x=.01+.99*T.MathUtils.smoothstep(u,i*.07,.3+i*.07);});
       break;
     }
-    case "satellite":
-      box(.59,.65,.6,gold,0,0,0,.07);
-      box(2.45,.08,.1,ivory,0,0,0);
-      for (const s of [-1,1]) for(let i=0;i<3;i++) for(let j=-1;j<=1;j++)
-        box(.298,.26,.068,"#347ace",s*(.5+.32*i),j*.29,.09);
-      tube(.45,.08,.22,ivory,0,.46,0);
-      tube(.024,.024,.33,ink,0,.64,0);
-      ball(.074,accent,0,.82,0);
-      group.rotation.z=.38;
+    case "satellite": {
+      const metal="#b7cee6";
+      box(.59,.65,.6,gold,0,0,0,.05);
+      for(const y of [-.29,.29]) box(.62,.055,.63,metal,0,y,0);
+      box(.45,.34,.06,ink,0,0,.3,.02);
+      for(const r of [.165,.112,.073]) {
+        const lens=tube(r,r,.052,r===.112?metal:"#11233e",0,0,.51-r);
+        lens.rotation.x=Math.PI/2;
+      }
+      ball(.027,blue,-.023,.022,.48);
+      box(.9,.06,.08,metal,0,0,0);
+      const hinges=[];
+      for(const sign of [-1,1]){
+        const hinge=new T.Group();
+        hinge.position.x=sign*.39;
+        group.add(hinge);
+        hinges.push({sign,hinge});
+        hinge.add(box(.98,.76,.035,metal,sign*.49,0,0));
+        for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+          const x=sign*(.133+i*.238);
+          hinge.add(box(.225,.17,.018,(i+j)%2?"#193f7f":"#215296",x,(j-1.5)*.181,.027));
+        }
+        for(let i=0;i<8;i++)hinge.add(box(.005,.72,.005,"#72a5e2",sign*(.07+i*.119),0,.039));
+      }
+      tube(.38,.07,.19,ivory,0,.455,0);
+      tube(.018,.018,.3,ink,0,.61,0);
+      ball(.048,accent,0,.76,0);
+      for(const x of [-.21,.21]){
+        tube(.009,.009,.46,metal,x,-.53,0);
+        ball(.018,ivory,x,-.76,0);
+      }
+      group.rotation.z=.32;
+      group.userData.pose=u=>{
+        const open=T.MathUtils.smoothstep(u,.08,.72);
+        for(const {hinge,sign} of hinges) hinge.rotation.y=sign*1.47*(1-open);
+        group.rotation.x=.15*Math.cos(u*Math.PI);
+      };
       break;
+    }
     case "circuit": {
       const nodes=[];
       box(.64,.64,.38,ink,0,0,0,.09);

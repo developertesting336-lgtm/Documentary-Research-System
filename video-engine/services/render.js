@@ -1,3 +1,4 @@
+const {planCinema}=require("./cinematicPlan");
 const { randomUUID } = require("node:crypto");
 const { openHistory } = require("./history");
 const { planSceneVisuals } = require("./sceneVisuals");
@@ -33,7 +34,7 @@ function parseArgs(argv) {
     presenterMode: process.env.PRESENTER_MODE || "disabled",
     syncDurations: true,
     resolution: process.env.VIDEO_RESOLUTION || "720p",
-    renderMode: normalizeRenderMode(process.env.RENDER_MODE || "advanced"),
+    renderMode: process.env.RENDER_MODE ? normalizeRenderMode(process.env.RENDER_MODE) : null,
     fps: Number(process.env.VIDEO_FPS || 30),
     seed: null,
   };
@@ -168,6 +169,12 @@ async function main(runId) {
   const script = attachLocalAssets(rawScript);
 
   // Plan unique, non-repetitive, seeded background animations per scene
+  for(const scene of script.scenes) {
+    if(scene.visual_data?.length && !scene.ai_elements?.chart_data?.length) {
+      scene.ai_elements ||= {};
+      scene.ai_elements.chart_data=scene.visual_data;
+    }
+  }
   const statsCheck = validateSceneStatistics(script);
   if (!statsCheck.valid) {
     console.warn(
@@ -194,6 +201,7 @@ async function main(runId) {
   for (const { behaviour, sceneIndex } of bgPlan.scenes) {
     if (!script.scenes[sceneIndex].storyShots?.length) visuals.objectIds.push(behaviour.renderer);
   }
+  await planCinema(script,history.recent,videoSeed,visuals);
   delete visuals.excludeIds;
   const visualIdentity = generateUniqueVisualIdentity({
     topic: detectedTopic,
@@ -258,11 +266,13 @@ async function main(runId) {
   });
 
   const inputProps = { script, fps: args.fps };
+  const gl = process.env.REMOTION_GL || (process.platform==="linux"?"swangle":"angle");
 
   console.log(`Selecting composition "${args.composition}"...`);
   const composition = await selectComposition({
     serveUrl,
     browserExecutable: process.env.REMOTION_BROWSER_EXECUTABLE || undefined,
+    chromiumOptions: {gl},
     id: args.composition,
     inputProps,
   });
@@ -273,7 +283,9 @@ async function main(runId) {
     ).toFixed(1)}s)...`
   );
 
-  const concurrency = Math.max(2, Math.min(os.cpus().length, 6));
+  const ultra = script.render_mode === "ultra";
+  const concurrency = Math.max(1, Math.min(os.cpus().length, 8,
+    Math.floor(Number(process.env.VIDEO_CONCURRENCY) || (ultra ? 1 : script.render_mode==="advanced"?2:4))));
   const scale =
     args.resolution === "540p"
       ? 0.5
@@ -288,8 +300,10 @@ async function main(runId) {
     browserExecutable: process.env.REMOTION_BROWSER_EXECUTABLE || undefined,
     codec: "h264",
     pixelFormat: "yuv420p",
-    jpegQuality: 74,
-    x264Preset: "ultrafast",
+    chromiumOptions: {gl},
+    jpegQuality: ultra ? 96 : 90,
+    crf: ultra ? 16 : 19,
+    x264Preset: ultra ? "medium" : "veryfast",
     scale,
     concurrency,
     outputLocation: temporaryPath,
@@ -314,6 +328,10 @@ async function main(runId) {
     seed: videoSeed,
     resolution: args.resolution,
     fps: composition.fps,
+    renderMode: script.render_mode,
+    directions: script.scenes.map(s=>s.direction),
+    graphicsTier: process.env.GPU_QUALITY_TIER || "auto",
+    concurrency,
     visualIdentity: {
       style: visualIdentity.visualStyle.id,
       palette: visualIdentity.palette.id,

@@ -110,10 +110,12 @@ function atmosphere(ctx, t, ink, base, bgB, family) {
 
 const font = (size, bold) => (bold?"900 ":"700 ")+size+
   'px Montserrat, Arial, "Noto Sans Devanagari", "Nirmala UI", sans-serif';
-function rowsFor(ctx, text, title) {
+function rowsFor(ctx, text, title, focus="") {
   const words=text.trim().split(/\s+/);
   // Prefer quantities, then proper nouns or long content words.
   const score = (w,i) => /[0-9०-९]/.test(w)?100:
+    focus && w.toLowerCase().replace(/[.,!?।]$/,"")===focus.toLowerCase()?90:
+    /^(others|which|their|these|those|having|while|there|about|through|using|traditional|published|approximately|character|between|before|after|from|this|that|with|because|they|उसके|जिसके|उन्होंने|लेकिन)\W*$/i.test(w)?-1:
     (/^[A-Z]/.test(w) && i ? 5 : 0) + w.length;
   let hero=0;
   words.forEach((word,i)=>{ if(score(word,i)>score(words[hero],hero)) hero=i; });
@@ -133,9 +135,10 @@ function rowsFor(ctx, text, title) {
     wrap(words);
     lines.forEach(line=>line.big=true);
   } else {
-    wrap(words.slice(0,hero));
+    const first=hero===1 && /^(a|an|the)$/i.test(words[0])?0:hero;
+    wrap(words.slice(0,first));
     const end=quantityEnd(words,hero);
-    lines.push({text:words.slice(hero,end).join(" "),big:true});
+    lines.push({text:words.slice(first,end).join(" "),big:true});
     wrap(words.slice(end));
   }
   let total=0;
@@ -150,7 +153,7 @@ function rowsFor(ctx, text, title) {
 }
 
 function drawKinetic(ctx, {text,label="",scene=0,beat=0,time,elapsed,duration,
-  base="#08091c",palette=null,motif=null,mood="cinematic",renderMode="standard",variant=0,title=false,backgroundOnly=false}) {
+  base="#08091c",palette=null,motif=null,mood="cinematic",renderMode="standard",variant=0,title=false,backgroundOnly=false,foreground=false,side=null,focus="",typography=""}) {
   ctx.save();
   ctx.scale(ctx.canvas.width/1920,ctx.canvas.height/1080);
   const qMode=getQualityMode(renderMode);
@@ -161,14 +164,16 @@ function drawKinetic(ctx, {text,label="",scene=0,beat=0,time,elapsed,duration,
   const enter=clamp(elapsed/Math.min(.68,duration*.31));
   const exit=clamp(1-(duration-elapsed)/Math.min(.22,duration*.12));
   const family=(Math.floor(variant/4)+scene)%4;
+  if(!foreground){
   atmosphere(ctx,time+variant%16+scene*2,ink,pal.bgA,pal.bgB,family);
   if(qMode.useNoiseBackdrop) drawNoiseBackdrop(ctx,{time,palette:pal,seed:`${variant}:${scene}`,step:qMode.noiseGridStep,mood});
   if(motif) drawMotif(ctx,motif,time,pal,variant+scene*31);
   if(qMode.useRoughLayer) drawRoughAccents(ctx,{canvas:ctx.canvas,palette:pal,time,sceneIndex:scene,seed:variant+1});
   ctx.fillStyle=gradient(ctx,0,0,0,1080,[pal.bgA+"00",pal.bgA+"88",pal.bgA+"8c",pal.bgA+"00"]);
   ctx.fillRect(0,0,1920,1080);
+  }
   if(backgroundOnly) {ctx.restore();return;}
-  const align=title?"center":["left","center","right","center"][style%4];
+  const align=side ? (side==="right"?"left":"right") : title?"center":["left","center","right","center"][style%4];
   const x=align==="left"?178:align==="right"?1742:960;
   ctx.textAlign=align;
   ctx.textBaseline="middle";
@@ -179,8 +184,8 @@ function drawKinetic(ctx, {text,label="",scene=0,beat=0,time,elapsed,duration,
     ctx.fillText(label,x,161,1520);
     ctx.globalAlpha=1;
   }
-  const {lines,total}=rowsFor(ctx,text,title);
-  const scale=Math.min(1,640/total)*(.98+.036*p);
+  const {lines,total}=rowsFor(ctx,text,title,focus);
+  const scale=Math.min(side ? .5 : 1,640/total)*(.98+.036*p);
   ctx.translate(x,566-85*exit**2);
   ctx.scale(scale,scale);
   for(const [i,line] of lines.entries()) {
@@ -199,6 +204,7 @@ function drawKinetic(ctx, {text,label="",scene=0,beat=0,time,elapsed,duration,
       case 5: ctx.translate(0,230*r); ctx.scale(1,1-r); break;
     }
     ctx.font=font(line.size,line.big);
+    if(/editorial|serif/i.test(typography) && line.big) ctx.font="bold "+line.size+"px Georgia, serif";
     if(line.big) {
       const w=ctx.measureText(line.text).width;
       if(style%3===2 && u<1) {
@@ -216,7 +222,7 @@ function drawKinetic(ctx, {text,label="",scene=0,beat=0,time,elapsed,duration,
       ctx.shadowColor=ink[1]+"55";
       ctx.shadowBlur=22*ctx.canvas.width/1920;
     } else ctx.fillStyle="#faf9ff";
-    ctx.fillText(line.text,0,0);
+    ctx.fillText(line.text,0,0,1530);
     ctx.restore();
   }
   ctx.restore();

@@ -23,6 +23,10 @@ function createIsolatedSceneContext(rawScript = {}, jobId = null) {
         narration: String(scene.narration || "").trim(),
         on_screen_text: String(scene.on_screen_text || "").trim(),
         visual_suggestion: String(scene.visual_suggestion || "").trim(),
+        highlight_words: Array.isArray(scene.highlight_words) ? scene.highlight_words.filter(w=>typeof w==="string"&&w.length<=40).slice(0,4):[],
+        visual_data: Array.isArray(scene.visual_data) ? scene.visual_data.slice(0,4)
+          .filter(d=>typeof d?.label==="string" && d.label.length<=36 && Number.isFinite(d.value))
+          .map(({label,value})=>({label,value})):[],
         camera_movement: String(scene.camera_movement || "").trim(),
         background_music: String(scene.background_music || "").trim(),
         sound_effects: String(scene.sound_effects || "").trim(),

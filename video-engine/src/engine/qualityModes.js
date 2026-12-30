@@ -20,11 +20,11 @@ const QUALITY_MODES = {
   advanced: {
     id: "advanced",
     label: "Advanced",
-    description: "Hybrid 2D + morphing paths + roughjs illustrations + dynamic gradients.",
+    description: "Hybrid 2D/3D + morphing paths + roughjs illustrations + dynamic gradients.",
     useNoiseBackdrop: true,
     useMorphLayer: true,
     useRoughLayer: true,
-    useThreeLayer: false,
+    useThreeLayer: true,
     usePostprocessing: false,
     usePhysics: false,
     useVrm: false,
@@ -35,7 +35,7 @@ const QUALITY_MODES = {
   ultra: {
     id: "ultra",
     label: "Ultra Cinematic",
-    description: "Full hybrid 2D/3D with custom GLSL shaders, postprocessing, particles, physics & VRM hooks.",
+    description: "Hybrid 3D with GLSL, postprocessing, particles, physics and optional VRM presenters.",
     useNoiseBackdrop: true,
     useMorphLayer: true,
     useRoughLayer: true,
@@ -51,7 +51,7 @@ const QUALITY_MODES = {
 
 function normalizeRenderMode(raw) {
   const value = String(raw || "").trim().toLowerCase();
-  if (value === "ultra" || value === "ultra-cinematic" || value === "cinematic") return "ultra";
+  if (value === "ultra cinematic" || value === "ultra" || value === "ultra-cinematic" || value === "cinematic") return "ultra";
   if (value === "advanced" || value === "hybrid") return "advanced";
   return "standard";
 }

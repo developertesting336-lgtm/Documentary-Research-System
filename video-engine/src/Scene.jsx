@@ -1,85 +1,214 @@
-import { phrases } from "./animations/kinetic";
-import { pickMotif } from "./animations/motifs";
-import { getQualityMode } from "./engine/qualityModes";
-import { getMorphPath, sampleMotionPath } from "./engine/morphLayer";
-import { ThreeCinematicLayer } from "./engine/ThreeCinematicLayer";
-import React from "react";
+import { TopicStage } from "./components/TopicStage";
+import { LightTrails } from "./engine/LightTrails";
+import React, { useMemo } from "react";
 import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { phrases } from "./animations/kinetic";
 import { getScenePalette } from "./animations/motion";
+import { getQualityMode } from "./engine/qualityModes";
+import { directionFor, syncPhrases } from "./engine/direction";
+import { getMorphPath, sampleMotionPath } from "./engine/morphLayer";
+import { ThreeCinematicLayer, hasWebGL } from "./engine/ThreeCinematicLayer";
 import { SceneTransition } from "./transitions/SceneTransition";
 import { KineticCanvas } from "./components/KineticCanvas";
+import { validateSceneStatistics } from "./animations/identity/StatisticsValidator";
 
-const clean = value => String(value || "").trim().replace(/\s+/g, " ");
+function Chart({ rows, palette, side, time }) {
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <svg viewBox="0 0 800 620" style={{ position: "absolute", [side]: "5%", width: "40%", top: "21%" }}>
+      {rows.map((r, i) => {
+        const p = 1 - (1 - Math.max(0, Math.min(1, (time - i * 0.18) / 0.8))) ** 3;
+        return (
+          <g key={i} transform={`translate(35 ${90 + 145 * i})`} opacity={p}>
+            <text
+              fill="white"
+              fontFamily="Arial,sans-serif"
+              fontSize={Math.min(40, 960 / r.label.length)}
+            >
+              {r.label}
+            </text>
+            <text x="730" textAnchor="end" fontSize="38" fill={palette.accent}>
+              {r.value}
+            </text>
+            <rect y="28" width="730" height="24" rx="10" fill="#ffffff1a" />
+            <rect
+              y="28"
+              width={(730 * p * r.value) / max}
+              height="24"
+              rx="10"
+              fill={i % 2 ? palette.secondary : palette.accent}
+            />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
-export function Scene({ scene, sceneIndex = 0, totalScenes, documentaryTitle,
-  durationInFrames, palette = getScenePalette(sceneIndex), renderMode = "advanced" }) {
+export function Scene({
+  scene,
+  sceneIndex = 0,
+  totalScenes,
+  documentaryTitle,
+  durationInFrames,
+  palette = getScenePalette(sceneIndex),
+  renderMode = "advanced",
+}) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const seconds = durationInFrames / fps;
-  const time = frame / fps;
-  const qMode = getQualityMode(renderMode);
-  const heading = clean(scene.section_title);
-  const copy = clean(scene.narration) || clean(scene.on_screen_text) || heading || documentaryTitle || "";
-  const beats = React.useMemo(() => phrases(copy, seconds), [copy, seconds]);
-  const index = Math.max(0, beats.findLastIndex(beat => time >= beat.from));
-  const beat = beats[index];
-  const label = heading || clean(scene.on_screen_text);
-  const showLabel = label && label.length <= 60 && !copy.toLowerCase().includes(label.toLowerCase());
-  const counter = [sceneIndex + 1, totalScenes || 1].map(n => String(n).padStart(2, "0")).join(" / ");
-  const mood = scene?.ai_elements?.mood || scene?.mood || "cinematic";
-
-  const motif = React.useMemo(() => {
-    const explicit = scene?.ai_elements?.motif || scene?.motif;
-    const subjectText = [
-      documentaryTitle,
-      scene?.ai_elements?.environment_type,
-      scene?.environment_type,
-      scene?.section_title,
-      scene?.narration,
-      scene?.visual_suggestion,
-    ].filter(Boolean).join(" ");
-    return pickMotif({
-      explicit,
-      subjectText,
-      sceneIndex,
-      seed: scene?.video_seed || documentaryTitle || "framewrite",
-    });
-  }, [documentaryTitle, scene, sceneIndex]);
-
-  const morphT = (Math.sin(time * 0.65 + sceneIndex) + 1) * 0.5;
-  const morphD = qMode.useMorphLayer ? getMorphPath(sceneIndex, sceneIndex + 1, morphT) : null;
-  const orb = qMode.useMorphLayer ? sampleMotionPath(sceneIndex, (time * 0.14) % 1) : null;
-
+  const seconds = durationInFrames / fps,
+    time = frame / fps;
+  const mode = getQualityMode(renderMode);
+  const seed = scene.video_seed || documentaryTitle || "framewrite";
+  const d = useMemo(
+    () => scene.direction || directionFor(scene, sceneIndex, seed),
+    [scene, sceneIndex, seed],
+  );
+  const copy = String(
+    scene.narration || scene.on_screen_text || scene.section_title || documentaryTitle || "",
+  )
+    .trim()
+    .replace(/\s+/g, " ");
+  const beats = useMemo(
+    () => syncPhrases(phrases(copy, seconds), scene.word_timings, seconds),
+    [copy, seconds, scene.word_timings],
+  );
+  const index = Math.max(
+    0,
+    beats.findLastIndex((b) => time >= b.from),
+  );
+  const beat = beats[index],
+    elapsed = time - beat.from,
+    duration = beat.to - beat.from;
+  const rows = useMemo(() => {
+    const rows = scene.ai_elements?.chart_data?.length
+      ? scene.ai_elements.chart_data
+      : scene.visual_data;
+    const ai_elements = { chart_data: Array.isArray(rows) ? rows : [] };
+    validateSceneStatistics({ scenes: [{ narration: scene.narration, ai_elements }] });
+    return ai_elements.chart_data.filter((r) => r.value >= 0).slice(0, 4);
+  }, [scene]);
+  const chart = rows.length > 1;
+  const shot = scene.topicShots?.find((s) => time >= s.startSec && time < s.endSec);
+  const kind = d.parts?.length ? "assembly" : shot?.model || d.model;
+  const vrm =
+    mode.useVrm && /^[\w-]+\.vrm$/i.test(scene.vrm_file || "") ? "models/" + scene.vrm_file : null;
+  // Use the dimensional word as the start of the sentence, keeping the rest
+  // of the caption intact and avoiding duplicated text in adjacent columns.
+  const first = beat.text.split(" ")[0];
+  const webgl = mode.useThreeLayer && scene.gpu_tier !== "software" && !chart && hasWebGL();
+  const word =
+    webgl &&
+    !kind &&
+    !vrm &&
+    /^[a-zA-Z]{3,14}$/.test(first) &&
+    first.toLowerCase() === d.focus?.toLowerCase() &&
+    beat.text.length > first.length
+      ? first
+      : null;
+  const subject = webgl && (kind || vrm || word);
+  const projected = mode.useThreeLayer && !webgl && !chart && kind && kind !== "assembly";
+  const side = word ? "left" : chart || subject || projected ? d.side : null;
+  const heading = String(scene.section_title || "").trim();
+  const label = [
+    String(sceneIndex + 1).padStart(2, "0") + " / " + String(totalScenes || 1).padStart(2, "0"),
+    heading.length <= 58 ? heading : "",
+  ].join("     ");
+  const colors = { ...palette, ...d.palette };
+  const liquid =
+    mode.useMorphLayer &&
+    !/cut/i.test(d.transition) &&
+    (/liquid|morph/i.test(d.transition) || sceneIndex % 3 === 1);
+  const wipe = Math.min(1, time / Math.min(0.8, seconds * 0.25));
+  const path = mode.useMorphLayer && sampleMotionPath(sceneIndex, (time * 0.11) % 1);
+  const options = {
+    seed,
+    scene: sceneIndex,
+    time,
+    beat: index,
+    elapsed,
+    duration,
+    palette: colors,
+    renderMode: mode.id,
+  };
   return (
-    <SceneTransition durationInFrames={durationInFrames} transition={scene.transition || "fade"}
-      sceneIndex={sceneIndex} videoSeed={scene.video_seed || "framewrite"}>
-      <AbsoluteFill style={{overflow:"hidden"}}>
-        <KineticCanvas text={beat.text} label={showLabel ? counter + "     " + label : counter}
-          seed={scene.video_seed || documentaryTitle} base={palette.bgA}
-          palette={palette} motif={motif} mood={mood} renderMode={qMode.id}
-          scene={sceneIndex} beat={index} time={time}
-          elapsed={time-beat.from} duration={beat.to-beat.from} />
-        {qMode.useMorphLayer && morphD && orb && (
-          <svg
-            viewBox="0 0 1920 1080"
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
-          >
-            <g transform={`translate(${sceneIndex % 2 === 0 ? 1710 : 210} 210) scale(0.9)`} opacity="0.22">
-              <path d={morphD} fill="none" stroke={palette.accent} strokeWidth="2.5" />
-            </g>
-            <path d={orb.d} fill="none" stroke={palette.secondary} strokeWidth="1.5" strokeDasharray="8 14" opacity="0.2" />
-            <circle cx={orb.x} cy={orb.y} r="16" fill={palette.accent} opacity="0.2" />
-            <circle cx={orb.x} cy={orb.y} r="5" fill={palette.highlight} opacity="0.82" />
+    <SceneTransition
+      durationInFrames={durationInFrames}
+      sceneIndex={sceneIndex}
+      videoSeed={seed}
+      transition={liquid ? "cut" : d.transition}
+    >
+      <AbsoluteFill style={{ overflow: "hidden" }}>
+        <KineticCanvas
+          {...options}
+          backgroundOnly
+          mood={scene.ai_elements?.mood}
+          motif={side ? null : scene.ai_elements?.motif}
+        />
+        {mode.useMorphLayer && (
+          <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0, width: "100%" }}>
+            <path d={path.d} fill="none" stroke={colors.secondary} opacity=".18" strokeWidth="2" />
+            <circle cx={path.x} cy={path.y} r="5" fill={colors.highlight} opacity=".65" />
           </svg>
         )}
-        {qMode.useThreeLayer && (
+        {webgl &&
+          mode.usePostprocessing &&
+          scene.gpu_tier !== "low" &&
+          /streak|trail/i.test(d.effects.join(" ")) && (
+            <LightTrails time={time} color={colors.accent} seed={d.hash} />
+          )}
+        {subject && (
           <ThreeCinematicLayer
-            palette={palette}
-            sceneIndex={sceneIndex}
-            usePostprocessing={qMode.usePostprocessing}
+            tier={scene.gpu_tier}
+            d={d}
+            kind={kind}
+            side={side}
+            mode={mode}
+            t={time}
+            word={word}
+            vrm={vrm}
+            progress={
+              shot
+                ? (time - shot.startSec) / Math.max(0.01, shot.endSec - shot.startSec)
+                : time / seconds
+            }
+            drop={scene.settle?.[Math.min(120, Math.round(time * 60))] || 0}
           />
         )}
-        {scene.audio_file && <Audio src={staticFile(`audio/${scene.audio_file}`)} />}
+        {projected && (
+          <TopicStage
+            shots={
+              scene.topicShots?.length
+                ? scene.topicShots
+                : [{ model: kind, startSec: 0, endSec: seconds }]
+            }
+            software
+            palette={colors}
+            durationInFrames={durationInFrames}
+            index={sceneIndex}
+            align={side === "left" ? "split-right" : "split-left"}
+          />
+        )}
+        {chart && <Chart rows={rows} palette={colors} side={side} time={time} />}
+        <KineticCanvas
+          {...options}
+          foreground
+          text={word ? beat.text.slice(first.length + 1) : beat.text}
+          label={label}
+          side={side}
+          focus={d.focus}
+          typography={d.typography}
+        />
+        {liquid && wipe < 1 && (
+          <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0, width: "100%" }}>
+            <path
+              d={getMorphPath(sceneIndex, sceneIndex + 1, wipe)}
+              fill={colors.secondary}
+              transform={`translate(${960 + 1450 * wipe} 540) scale(${22 * (1 - wipe) ** 2})`}
+            />
+          </svg>
+        )}
+        {scene.audio_file && <Audio src={staticFile("audio/" + scene.audio_file)} />}
       </AbsoluteFill>
     </SceneTransition>
   );

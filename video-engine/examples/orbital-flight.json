@@ -1,0 +1,12 @@
+{
+  "title": "Orbital mechanics",
+  "scenes": [
+    {
+      "section_title": "Orbital mechanics",
+      "duration_seconds": 3.4,
+      "narration": "Satellite panels unfold in orbit.",
+      "transition": "cut",
+      "camera_movement": "crane"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import "@fontsource/space-grotesk/latin-700.css";
 import { KineticCanvas } from "./KineticCanvas";
 import { RevealText } from "./RevealText";
 import React from "react";
@@ -197,6 +198,7 @@ export function DocumentaryIntro({
           textShadow: "0 6px 28px #0009",
         }}>
           <RevealText text={title} size={titleFontSize + 14} height={480}
+            style={{fontFamily:editorial?"Georgia, serif":"'Space Grotesk', 'Noto Sans Devanagari', sans-serif",letterSpacing:"-0.024em"}}
             progress={(t - 0.16) / 1.12} />
         </div>
         {subtitle && subtitle !== title && subtitle.length <= 120 && (

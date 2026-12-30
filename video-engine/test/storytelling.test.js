@@ -52,17 +52,20 @@ test("animated models are finite and repeatable when frames render out of order"
     "circuit","mountains","skyline","bank","cell","satellite"]) {
     const group=buildModel(id,"#aaddcc","#0077ee");
     assert.ok(group.children.length,id);
+    const meshes=[];
+    group.traverse(obj=>{if(obj.isMesh) meshes.push(obj);});
+    assert.ok(meshes.length,id);
     const pose=t=>{
       group.userData.pose?.(t);
       group.updateMatrixWorld(true);
-      return group.children.flatMap(m=>[...m.matrixWorld.elements,Number(m.visible)]);
+      return meshes.flatMap(m=>[...m.matrixWorld.elements,Number(m.visible)]);
     };
     const initial=pose(.1);
     const later=pose(.8);
     assert.ok(later.every(Number.isFinite),id);
     if(group.userData.pose) assert.notDeepEqual(initial,later,id);
     assert.deepEqual(initial,pose(.1),id);
-    for(const mesh of group.children) {
+    for(const mesh of meshes) {
       assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite),id);
       mesh.geometry.dispose();
       mesh.material.dispose();
