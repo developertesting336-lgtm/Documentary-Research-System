@@ -1,7 +1,9 @@
 # Video render isolation
 
 Use Node 20+ and install the video-engine dependencies with npm ci.
-Run node --test test/isolation.test.js with FFmpeg and FFprobe available.
+Run `node --test test/isolation.test.js` with development dependencies installed.
+The export test uses a one-frame MP4 fixture and the bundled FFprobe binary.
+No system FFmpeg installation is required for this test.
 The renderer accepts REMOTION_BROWSER_EXECUTABLE for an existing Chrome binary.
 
 ## Configure one history store

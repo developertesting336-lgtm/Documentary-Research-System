@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
 const { tmpdir } = require("node:os");
 const { openHistory } = require("../services/history");
 const { exportVideo } = require("../services/exportVideo");
@@ -94,11 +93,15 @@ test("only publish verified MP4s and restore earlier output on history failure",
   await assert.rejects(exportVideo(file, history, identity, () => { throw Error("failed"); }), /failed/);
   await assert.rejects(exportVideo(file, history, identity, p => fs.writeFileSync(p, "broken")));
   assert.equal(history.commit.mock.callCount(), 0);
-  const render = p => execFileSync("ffmpeg", ["-loglevel","error","-f","lavfi","-i","color=s=64x64:d=0.2","-c:v","libx264",p]);
+  // A single black H.264 frame keeps real FFprobe validation without a global encoder.
+  const fixture = path.join(__dirname, "fixtures", "black-frame.mp4.b64");
+  const mp4 = Buffer.from(fs.readFileSync(fixture, "ascii"), "base64");
+  const render = p => fs.writeFileSync(p, mp4);
   await assert.rejects(exportVideo(file, {commit: () => {throw Error("offline");}}, identity, render), /offline/);
   assert.equal(fs.readFileSync(file, "utf8"), "previous");
   await exportVideo(file, history, identity, render);
   assert.equal(history.commit.mock.callCount(), 1);
+  assert.deepEqual(fs.readFileSync(file), mp4);
 });
 
 test("intro selection maps legacy presets and excludes the last four actual designs", () => {
