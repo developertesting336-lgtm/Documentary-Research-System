@@ -2,7 +2,7 @@ import { captionPlan } from "../animations/captionPlan";
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { supported } from "../animations/identity/StatisticsValidator";
-import { extractScriptElements } from "../animations/sceneMatcher";
+
 import { RevealText } from "./RevealText";
 
 function findStatSpokenStartFrame(wordTimings, primaryStat, fps) {
@@ -25,25 +25,36 @@ export function DocumentaryTypography({
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const ai = scene.ai_elements || {};
-  const candidate = ai.primary_stat ?? extractScriptElements(scene).primaryStat;
-  const stat = supported(candidate, scene) ? candidate : null;
+  const seconds = durationInFrames / fps;
+  const now = frame / fps;
+  const shots = scene.topicShots || [];
+  const scale = shots.length ? seconds / shots.at(-1).endSec : 1;
+  const shot = shots.find(s => now >= s.startSec * scale && now < s.endSec * scale);
+  const candidate = ai.primary_stat;
+  const verified = ai.stat_label && supported(candidate, scene) ? candidate : null;
   const rows = (ai.chart_data || []).filter(d => supported(d.value, scene));
   const chart = rows.length >= 2;
-  const data = chart || stat != null;
+  const useShots = shot && !chart;
+  const statFrame = findStatSpokenStartFrame(scene.word_timings, verified, fps);
+  const inStatWindow = !useShots || (statFrame == null ? shot === shots[0] :
+    statFrame >= shot.startSec * scale * fps && statFrame < shot.endSec * scale * fps);
   const align = { "split-left": "left", "split-right": "right" }[ai.layout_mode] || "center";
   const anchor = { left: "flex-start", right: "flex-end", center: "center" }[align];
 
-  const seconds = durationInFrames / fps;
-  const { lines, titleEnd, change } = captionPlan(scene, onScreenText, seconds, data);
-  const now = frame / fps;
+  const plan = captionPlan(scene, onScreenText, seconds, chart || verified != null);
+  const titleEnd = useShots ? Math.min(1.65, shots[0].endSec * scale * .38) : plan.titleEnd;
   const opening = now < titleEnd;
-  const second = now >= change;
-  const start = opening ? 0 : second ? change : titleEnd;
-  const end = opening ? titleEnd : second ? seconds : change;
-  const enter = (now - start) / Math.min(0.83, (end - start) * 0.44);
-  const exit = clamp((end - now) / Math.min(0.26, (end - start) * 0.2));
-  const message = opening ? sectionTitle : lines[second ? 1 : 0];
-  const cue = findStatSpokenStartFrame(scene.word_timings, stat, fps);
+  const second = now >= plan.change;
+  const start = opening ? 0 : useShots ? Math.max(titleEnd, shot.startSec * scale)
+    : second ? plan.change : titleEnd;
+  const end = opening ? titleEnd : useShots ? shot.endSec * scale : second ? seconds : plan.change;
+  const enter = (now - start) / Math.min(0.72, (end - start) * 0.37);
+  const exit = clamp((end - now) / Math.min(0.24, (end - start) * 0.2));
+  const message = opening ? sectionTitle : useShots ? shot.caption || sectionTitle : plan.lines[second ? 1 : 0];
+  const quoted = useShots && shot.quantity && !message.toLowerCase().includes(shot.quantity.toLowerCase());
+  const stat = quoted ? shot.quantity : inStatWindow && !shot?.quantity ? verified : null;
+  const data = chart || stat != null;
+  const cue = quoted ? shot.cue * scale * fps : statFrame;
   const statProgress = clamp((frame - Math.max(titleEnd * fps, cue ?? 0)) / (0.42 * fps));
   const maximum = Math.max(1, ...rows.map(d => d.value));
   const pad = n => String(n).padStart(2, "0");
@@ -70,7 +81,7 @@ export function DocumentaryTypography({
           {!opening && stat != null && (
             <div style={{ opacity: statProgress, color: palette.accent, marginTop: 18 }}>
               <RevealText text={stat} progress={statProgress} size={112} height={145} />
-              {ai.stat_label && <RevealText text={ai.stat_label} progress={statProgress}
+              {!quoted && ai.stat_label && <RevealText text={ai.stat_label} progress={statProgress}
                 size={38} height={76} style={{ fontFamily: "Arial, sans-serif" }} />}
             </div>
           )}

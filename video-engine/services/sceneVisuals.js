@@ -17,6 +17,7 @@ function planSceneVisuals(script, recent, seed) {
     space: 4, cricket: 4, technology: 2, history: 2, business: 1, nature: 1,
   }));
   const assetIds = [], layoutIds = [], objectIds = [];
+  const recentModels = [];
   for (const [index, scene] of script.scenes.entries()) {
     const ai = scene.ai_elements ||= {};
     const choices = layouts.filter(id => id !== previous.layoutIds?.[index] && id !== layoutIds.at(-1));
@@ -28,10 +29,11 @@ function planSceneVisuals(script, recent, seed) {
       objectIds.push(...scene.storyShots.map(s => "story:" + s.art));
       continue;
     }
-    scene.topicShots = topicShots(scene, script.title || script.environment_type, blocked);
+    scene.topicShots = topicShots(scene, script.title || script.environment_type, blocked, recentModels);
     if (scene.topicShots.length) {
       for (const shot of scene.topicShots) {
         const id = "model:" + shot.model;
+        if (shot.model) recentModels.push(shot.model);
         if (shot.model && !objectIds.includes(id)) objectIds.push(id);
       }
       // Leave the opposite side clear for the 3D subject.

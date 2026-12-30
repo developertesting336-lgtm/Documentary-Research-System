@@ -25,7 +25,7 @@ function studio(host) {
   world.add(key, rim);
   const models = new Map();
   return {
-    draw(kind, accent, secondary, angle, height, distance) {
+    draw(kind, accent, secondary, angle, height, distance, progress) {
       if (!kind) return;
       const id = [kind, accent, secondary].join("/");
       if (!models.has(id)) {
@@ -34,6 +34,9 @@ function studio(host) {
         world.add(model);
       }
       for (const [name, model] of models) model.visible = name === id;
+      const subject = models.get(id);
+      subject.userData.pose?.(progress);
+      if (kind === "cup") subject.position.y = -.3 + .44 * T.MathUtils.smoothstep(progress, .04, .65);
       camera.position.set(distance * Math.sin(angle), height, distance * Math.cos(angle));
       camera.lookAt(0, 0, 0);
       renderer.render(world, camera);
@@ -78,8 +81,8 @@ export function TopicStage({ shots, align, palette, durationInFrames, index }) {
     // Continuous position and velocity across shot boundaries; no wall clock or accumulated deltas.
     stage.current.draw(shot.model, palette.accent, palette.secondary,
       .46 * Math.cos(phase), 1.35 + .72 * Math.sin(.5 * phase),
-      5.82 + .48 * Math.cos(phase * .67));
-  }, [shot.model, palette.accent, palette.secondary, phase]);
+      5.82 + .48 * Math.cos(phase * .67), u);
+  }, [shot.model, palette.accent, palette.secondary, phase, u]);
 
   return <div ref={host} style={{
     position: "absolute", width: 804, height: 804, top: 138,
