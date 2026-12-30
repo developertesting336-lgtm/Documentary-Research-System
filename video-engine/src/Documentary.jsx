@@ -118,6 +118,7 @@ export function Documentary({ script }) {
               documentaryTitle={script?.title || "Documentary"}
               durationInFrames={entry.durationInFrames}
               palette={palette}
+              renderMode={script?.render_mode || "advanced"}
               environmentType={script?.environment_type || "general"}
             />
           </Sequence>

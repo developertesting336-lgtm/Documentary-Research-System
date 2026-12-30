@@ -1,14 +1,25 @@
+const { drawMotif } = require("./motifs");
+const { drawNoiseBackdrop } = require("../engine/noiseBackground");
+const { drawRoughAccents } = require("../engine/roughLayer");
+const { getQualityMode } = require("../engine/qualityModes");
 // All positions use a 1920 x 1080 design space. No time or random state
 // survives a frame so parallel renders and Studio scrubbing agree.
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => 1 - (1 - clamp(x)) ** 3;
 const { sin, cos } = Math;
-const colors = [
-  ["#5fffea","#398aff","#ab58ff"],
-  ["#ffdc85","#ff526f","#813aff"],
-  ["#afffff","#00c5c7","#146fff"],
-  ["#ffb1ee","#a583ff","#3673ff"],
-];
+
+function hex6(value, fallback) {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+}
+
+function resolvePalette(palette, base = "#08091c") {
+  const bgA = hex6(palette?.bgA, hex6(base, "#08091c"));
+  const bgB = hex6(palette?.bgB, "#100b27");
+  const accent = hex6(palette?.accent, "#7dd3fc");
+  const secondary = hex6(palette?.secondary, "#a5b4fc");
+  const highlight = hex6(palette?.highlight, "#e0f2fe");
+  return { bgA, bgB, accent, secondary, highlight, text: hex6(palette?.text, "#faf9ff") };
+}
 
 function gradient(ctx, x, y, w, h, stops) {
   const g = ctx.createLinearGradient(x,y,w,h);
@@ -18,8 +29,8 @@ function gradient(ctx, x, y, w, h, stops) {
 
 // Two continuously deforming sheets. Keep their brightest folds near the
 // safe area's outer edges and leave the middle dark for the copy.
-function silk(ctx, t, ink, base) {
-  ctx.fillStyle = gradient(ctx,0,0,1920,1080,[base,"#06071a","#100b27"]);
+function silk(ctx, t, ink, base, bgB = "#100b27") {
+  ctx.fillStyle = gradient(ctx,0,0,1920,1080,[base,bgB,base]);
   ctx.fillRect(0,0,1920,1080);
   for (let side=0; side<2; side++) {
     ctx.save();
@@ -56,10 +67,10 @@ function silk(ctx, t, ink, base) {
 }
 
 // Alternate compositions, with independent color and movement cycles.
-function atmosphere(ctx, t, ink, base, family) {
-  if (!family) return silk(ctx,t,ink,base);
+function atmosphere(ctx, t, ink, base, bgB, family) {
+  if (!family) return silk(ctx,t,ink,base,bgB);
   ctx.save();
-  ctx.fillStyle=gradient(ctx,0,0,1920,1080,[base,"#07081a","#140d22"]);
+  ctx.fillStyle=gradient(ctx,0,0,1920,1080,[base,bgB,base]);
   ctx.fillRect(0,0,1920,1080);
   if (family===1) {
     // Sliding panes of refracted light.
@@ -139,17 +150,22 @@ function rowsFor(ctx, text, title) {
 }
 
 function drawKinetic(ctx, {text,label="",scene=0,beat=0,time,elapsed,duration,
-  base="#08091c",variant=0,title=false,backgroundOnly=false}) {
+  base="#08091c",palette=null,motif=null,mood="cinematic",renderMode="standard",variant=0,title=false,backgroundOnly=false}) {
   ctx.save();
   ctx.scale(ctx.canvas.width/1920,ctx.canvas.height/1080);
+  const qMode=getQualityMode(renderMode);
   const style=scene*5+beat*(variant%2?5:1)+variant;
-  const ink=colors[(scene+variant)%colors.length];
+  const pal=resolvePalette(palette,base);
+  const ink=[pal.accent,pal.secondary,pal.highlight];
   const p=clamp(elapsed/duration);
   const enter=clamp(elapsed/Math.min(.68,duration*.31));
   const exit=clamp(1-(duration-elapsed)/Math.min(.22,duration*.12));
   const family=(Math.floor(variant/4)+scene)%4;
-  atmosphere(ctx,time+variant%16+scene*2,ink,base,family);
-  ctx.fillStyle=gradient(ctx,0,0,0,1080,["#04041600","#04041686","#04041688","#04041600"]);
+  atmosphere(ctx,time+variant%16+scene*2,ink,pal.bgA,pal.bgB,family);
+  if(qMode.useNoiseBackdrop) drawNoiseBackdrop(ctx,{time,palette:pal,seed:`${variant}:${scene}`,step:qMode.noiseGridStep,mood});
+  if(motif) drawMotif(ctx,motif,time,pal,variant+scene*31);
+  if(qMode.useRoughLayer) drawRoughAccents(ctx,{canvas:ctx.canvas,palette:pal,time,sceneIndex:scene,seed:variant+1});
+  ctx.fillStyle=gradient(ctx,0,0,0,1080,[pal.bgA+"00",pal.bgA+"88",pal.bgA+"8c",pal.bgA+"00"]);
   ctx.fillRect(0,0,1920,1080);
   if(backgroundOnly) {ctx.restore();return;}
   const align=title?"center":["left","center","right","center"][style%4];

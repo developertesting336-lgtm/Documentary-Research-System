@@ -19,6 +19,8 @@ const { normalizeTopic } = require("../src/animations/background/NarrationEffect
 const { createIsolatedSceneContext } = require("../src/animations/identity/SceneContextManager");
 const { generateUniqueVisualIdentity } = require("../src/animations/identity/VisualIdentityGenerator");
 const { validateSceneStatistics } = require("../src/animations/identity/StatisticsValidator");
+const { normalizeRenderMode } = require("../src/engine/qualityModes");
+const { buildDynamicPalette } = require("../src/engine/dynamicPalette");
 
 const ENGINE_ROOT = path.resolve(__dirname, "..");
 
@@ -31,6 +33,7 @@ function parseArgs(argv) {
     presenterMode: process.env.PRESENTER_MODE || "disabled",
     syncDurations: true,
     resolution: process.env.VIDEO_RESOLUTION || "720p",
+    renderMode: normalizeRenderMode(process.env.RENDER_MODE || "advanced"),
     fps: Number(process.env.VIDEO_FPS || 30),
     seed: null,
   };
@@ -70,6 +73,9 @@ function parseArgs(argv) {
     } else if (token === "--resolution" && argv[i + 1]) {
       args.resolution = String(argv[i + 1]).toLowerCase();
       i += 1;
+    } else if (token === "--mode" && argv[i + 1]) {
+      args.renderMode = normalizeRenderMode(argv[i + 1]);
+      i += 1;
     }
   }
 
@@ -97,24 +103,9 @@ async function main(runId) {
 
   if (!scenes.length) throw new Error("No scenes present");
 
-  // Pick one random film-grade cinematic theme per video (keeps all scenes unified)
-  const THEME_IDS = [
-    "midnight-sapphire",
-    "nocturne-teal",
-    "obsidian-champagne",
-    "dusk-violet",
-    "nordic-slate",
-    "bordeaux-velvet",
-    "forest-mist",
-    "copper-dusk",
-  ];
-  if (!rawScript.theme_id) {
-    rawScript.theme_id =
-      THEME_IDS[Math.floor(Math.random() * THEME_IDS.length)];
-  }
-  console.log(`Video theme: ${rawScript.theme_id}`);
-
-  // Design bespoke animated visual elements per scene using Google Gemini API
+  // Design bespoke animated visual elements & color direction per scene using Google Gemini API
+  rawScript.render_mode = args.renderMode || normalizeRenderMode(rawScript.render_mode || "advanced");
+  console.log(`Render mode: ${rawScript.render_mode}`);
   console.log("Stage: Generating script-matched animated elements with Google API...");
   const aiResult = await enrichScriptWithGoogleAI(rawScript);
   if (aiResult.ok) {
@@ -212,14 +203,18 @@ async function main(runId) {
     visuals,
     historyManager: { getRecent: () => history.recent },
   });
+  const resolvedPalette = rawScript.custom_palette?.accent
+    ? buildDynamicPalette(rawScript.custom_palette, videoSeed)
+    : buildDynamicPalette(visualIdentity.palette, videoSeed);
   rawScript.visual_identity = visualIdentity;
-  rawScript.custom_palette = visualIdentity.palette;
-  rawScript.theme_id = visualIdentity.palette.id;
+  rawScript.custom_palette = resolvedPalette;
+  rawScript.theme_id = resolvedPalette.id;
   script.visual_identity = visualIdentity;
-  script.custom_palette = visualIdentity.palette;
-  script.theme_id = visualIdentity.palette.id;
+  script.custom_palette = resolvedPalette;
+  script.theme_id = resolvedPalette.id;
+  script.render_mode = rawScript.render_mode;
   console.log(
-    `VisualIdentity: style=${visualIdentity.visualStyle.name} | palette=${visualIdentity.palette.name} (${visualIdentity.palette.accent}) | intro=${visualIdentity.introStyle} | maxSim=${visualIdentity.similarityCheck.maxSimilarity} (fp=${visualIdentity.fingerprint.hash})`
+    `VisualIdentity: mode=${script.render_mode} | style=${visualIdentity.visualStyle.name} | palette=${resolvedPalette.name} (${resolvedPalette.accent}) | intro=${visualIdentity.introStyle} | maxSim=${visualIdentity.similarityCheck.maxSimilarity} (fp=${visualIdentity.fingerprint.hash})`
   );
   script.scenes.forEach((s, idx) => {
     s.bg_plan = bgPlan.scenes[idx];

@@ -1,5 +1,19 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { ALLOWED_MOTIFS } = require("../src/animations/motifs");
+const { buildDynamicPalette } = require("../src/engine/dynamicPalette");
+
+const VALID_MOODS = new Set([
+  "cinematic",
+  "calm",
+  "energetic",
+  "urgent",
+  "reflective",
+  "technical",
+  "epic",
+  "warm",
+]);
+const ALLOWED_MOTIF_SET = new Set(ALLOWED_MOTIFS);
 
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const CANDIDATE_MODELS = [
@@ -95,14 +109,18 @@ function sanitizeCustomPalette(rawPalette) {
 
   return {
     id: "ai-biography",
-    name: String(rawPalette.name || "AI Biography Theme").trim().slice(0, 40),
-    bgA,
-    bgB,
-    accent,
-    accentSoft: `${accent}24`,
-    glow: `${accent}36`,
-    secondary,
-    highlight: HEX_COLOR_REGEX.test(highlight) ? highlight : "#f8fafc",
+    ...buildDynamicPalette(
+      {
+        id: "ai-biography",
+        name: String(rawPalette.name || "AI Biography Theme").trim().slice(0, 40),
+        bgA,
+        bgB,
+        accent,
+        secondary,
+        highlight: HEX_COLOR_REGEX.test(highlight) ? highlight : undefined,
+      },
+      rawPalette.name || "ai"
+    ),
   };
 }
 
@@ -168,6 +186,18 @@ function sanitizeSceneElement(raw = {}) {
         .slice(0, 2)
     : [];
 
+  const motifRaw = String(raw.motif || "").trim().toLowerCase();
+  const motif = ALLOWED_MOTIF_SET.has(motifRaw) ? motifRaw : null;
+  const moodRaw = String(raw.mood || "").trim().toLowerCase();
+  const mood = VALID_MOODS.has(moodRaw) ? moodRaw : null;
+  const camera_style = String(raw.camera_style || "").trim().slice(0, 32) || null;
+  const lighting = String(raw.lighting || "").trim().slice(0, 32) || null;
+  const typography = String(raw.typography || "").trim().slice(0, 32) || null;
+  const transition = String(raw.transition || "").trim().toLowerCase().slice(0, 20) || null;
+  const effects = Array.isArray(raw.effects)
+    ? raw.effects.map((e) => String(e || "").trim().toLowerCase().slice(0, 24)).filter(Boolean).slice(0, 4)
+    : [];
+
   return {
     scene_variant,
     environment_type,
@@ -179,6 +209,13 @@ function sanitizeSceneElement(raw = {}) {
     stat_label: stat_label || "",
     keywords,
     visual_motifs: visual_motifs.length > 0 ? visual_motifs : ["rings"],
+    motif,
+    mood,
+    camera_style,
+    lighting,
+    typography,
+    transition,
+    effects,
   };
 }
 
@@ -216,6 +253,7 @@ THEN, for EACH scene in the JSON below, design matching animated visual elements
 Return a JSON object with this exact schema:
 {
   "theme_id": "midnight-sapphire",
+  "mood": "cinematic",
   "environment_type": "cricket",
   "custom_palette": {
     "name": "Championship Navy & Gold",
@@ -231,6 +269,13 @@ Return a JSON object with this exact schema:
       "scene_variant": 0,
       "environment_type": "cricket",
       "layout_mode": "center-hero",
+      "motif": "stadium-arc",
+      "mood": "epic",
+      "camera_style": "dolly-in",
+      "lighting": "rim-gold",
+      "typography": "kinetic-bold",
+      "transition": "slide",
+      "effects": ["noise-flow", "morph-accent"],
       "primary_stat": "1969",
       "is_year": true,
       "stat_label": "FIRST LAUNCH",
@@ -241,6 +286,12 @@ Return a JSON object with this exact schema:
     }
   ]
 }
+
+Valid mood values:
+"cinematic", "calm", "energetic", "urgent", "reflective", "technical", "epic", "warm"
+
+Valid motif values (choose the BEST match for each scene from this exact list):
+${ALLOWED_MOTIFS.map((m) => `"${m}"`).join(", ")}
 
 Valid environment_type values (choose the BEST match for the topic & each scene):
 "cricket" (cricket/sports/stadiums/athletes), "space" (NASA/ISRO/moon/planets/rockets/galaxy), "history" (ancient/monuments/universities/biographies/heritage), "technology" (AI/code/software/web/chips/servers), "nature" (climate/forests/mountains/environment), "business" (markets/finance/companies/growth), "general"
@@ -329,6 +380,10 @@ ${JSON.stringify(sceneSummaries, null, 2)}`;
       const aiEnv = String(parsed?.environment_type || "").trim().toLowerCase();
       if (VALID_ENVIRONMENTS.has(aiEnv)) {
         script.environment_type = aiEnv;
+      }
+      const aiMood = String(parsed?.mood || "").trim().toLowerCase();
+      if (VALID_MOODS.has(aiMood)) {
+        script.mood = aiMood;
       }
       const customPalette = sanitizeCustomPalette(parsed?.custom_palette);
       if (customPalette) {
