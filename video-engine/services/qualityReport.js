@@ -18,6 +18,9 @@ function buildQualityReport({ script, outputPath, renderDurationMs = 0, warnings
   const scenesWithVisualPlan = scenes.filter((s) => s?.visual_plan && s.visual_plan.source !== "typography_fallback").length;
   const totalShots = scenes.reduce((sum, s) => sum + (s.topicShots?.length || s.shots?.length || 0), 0);
   const scenesWithWordTimings = scenes.filter((s) => Array.isArray(s?.word_timings) && s.word_timings.length > 0).length;
+  // Measure assignments independently from plan availability and WebGL playback.
+  const directed = scenes.flatMap(s => s.topicShots || []);
+  const assigned = directed.filter(shot => shot.illustration || shot.model).length;
   const fallbackScenes = scenes.filter((s) => !s.visual_plan || s.visual_plan.source === "typography_fallback").length;
 
   const assetIds = scenes.flatMap((s) => (s.topicShots || []).map(shot=>shot.model || shot.illustration)).filter(Boolean);
@@ -51,6 +54,10 @@ function buildQualityReport({ script, outputPath, renderDurationMs = 0, warnings
     total_scenes: totalScenes,
     ai_visual_plan_coverage: totalScenes ? Number(((scenesWithVisualPlan / totalScenes) * 100).toFixed(1)) : 0,
     total_shots: totalShots,
+    directed_shots: directed.length,
+    subject_assigned_shots: assigned,
+    subject_unassigned_shots: directed.length - assigned,
+    subject_assignment_percentage: directed.length ? Number((100 * assigned / directed.length).toFixed(1)) : null,
     avg_shots_per_scene: totalScenes ? Number((totalShots / totalScenes).toFixed(2)) : 0,
     repeated_asset_count: repeatedAssetCount,
     fallback_percentage: totalScenes ? Number(((fallbackScenes / totalScenes) * 100).toFixed(1)) : 0,

@@ -114,6 +114,7 @@ function rowsFor(ctx, text, title, focus="") {
   const words=text.trim().split(/\s+/);
   // Prefer quantities, then proper nouns or long content words.
   const score = (w,i) => /[0-9०-९]/.test(w)?100:
+    /^(underpants|underwear|wearing|fondness|malfunctioning|sometimes|referred|centering)\b/i.test(w)?-2:
     focus && w.toLowerCase().replace(/[.,!?।]$/,"")===focus.toLowerCase()?90:
     /^(others|which|their|these|those|having|while|there|about|through|using|traditional|published|approximately|character|between|before|after|from|this|that|with|because|they|allowing|displaying|including|making|being|becoming|without|within|across|around|along|against|into|over|under|उसके|जिसके|उन्होंने|लेकिन|लिए|साथ|होता|होती|करता|करती|किया|करते)\W*$/i.test(w)?-1:
     (/^[A-Z]/.test(w) && i ? 5 : 0) + w.length;
@@ -135,9 +136,15 @@ function rowsFor(ctx, text, title, focus="") {
     wrap(words);
     lines.forEach(line=>line.big=true);
   } else {
-    const first=hero===1 && /^(a|an|the)$/i.test(words[0])?0:hero;
+    let first=hero===1 && /^(a|an|the)$/i.test(words[0])?0:hero;
+    let end=quantityEnd(words,hero);
+    // Preserve short names within this caption, without crossing punctuation.
+    const name = w => /^[A-Z][\p{L}’-]+$/u.test(w || "") && !/^(The|In|A|An|At|By|From|To|And|For|With|On|Of|When|As)$/.test(w);
+    if (name(words[hero])) {
+      while(first>0 && end-first<3 && name(words[first-1])) first--;
+      while(end-first<3 && name(words[end])) end++;
+    }
     wrap(words.slice(0,first));
-    const end=quantityEnd(words,hero);
     lines.push({text:words.slice(first,end).join(" "),big:true});
     wrap(words.slice(end));
   }

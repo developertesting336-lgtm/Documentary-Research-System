@@ -48,3 +48,33 @@ test("bad shot times yield a continuous timeline",()=>{
   s.visual_plan.shots[1].start=-1;
   assert.deepEqual(directShots(s).map(x=>[x.startSec,x.endSec]),[[0,5],[5,10]]);
 });
+
+
+test("match English shot actions and Hindi narration without repeating blocked art",()=>{
+  const actions=["Display bowl of laddoos","Show village background","Show inventor workshop",
+    "Display network logo","multiple languages","Show protective stance"];
+  const visual_plan={shots:actions.map((animation,i)=>({animation,start:i,end:i+1}))};
+  const shots=directShots({duration_seconds:6,visual_plan});
+  assert.deepEqual(shots.map(s=>s.illustration),["sweets","village","workshop","broadcast","languages","shield"]);
+  assert.equal(directShots({duration_seconds:3,narration:"गाँव में"} )[0].illustration,"village");
+  assert.equal(directShots({duration_seconds:3,narration:"गाँव में"},new Set(["art:village"]))[0].illustration,null);
+});
+
+test("complete plans can still have missing subject assignments",()=>{
+  const scenes=[{visual_plan:{source:"gemini"},topicShots:[{model:"rocket"},{illustration:"film"},{}]}];
+  const {report}=buildQualityReport({script:{scenes}});
+  assert.equal(report.fallback_percentage,0);
+  assert.equal(report.subject_assignment_percentage,66.7);
+  assert.equal(report.subject_unassigned_shots,1);
+  assert.equal(report.subject_assigned_shots,2);
+  assert.equal(buildQualityReport({script:{scenes:[]}}).report.subject_assignment_percentage,null);
+});
+
+test("caption emphasis preserves short names and avoids incidental details",()=>{
+  const {rowsFor}=require("../src/animations/kinetic");
+  const ctx={measureText:text=>({width:text.length*50})};
+  const emphasis=(text,focus)=>rowsFor(ctx,text,false,focus).lines.find(line=>line.big).text;
+  assert.equal(emphasis("created by Green Gold Animations based in","Green"),"Green Gold Animations");
+  assert.notEqual(emphasis("Raju, a toddler wearing underpants;","underpants"),"underpants;");
+  assert.equal(emphasis("in 2008 the show","show"),"2008");
+});

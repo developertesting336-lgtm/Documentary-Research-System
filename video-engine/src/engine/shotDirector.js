@@ -3,11 +3,17 @@ const {planVisualBeats} = require("../animations/background/VisualBeatPlanner");
 
 // Only match supported geometry or illustration subjects. Never render prompt text.
 const art = [
+  ["sweets", /\b(lad+d(?:oo|u)s?|mithai)\b|लड्डू|मिठाई/i],
+  ["village", /\b(villages?|villagers?|hamlets?|rural settlement|town square)\b|गाँव|गांव|ग्रामीण बस्ती/i],
+  ["workshop", /\b(gadgets?|gears?|machinery|workshop|sparking device|inventions?)\b|मशीन|आविष्कार|उपकरण/i],
+  ["broadcast", /\b(television studio|tv network|network logo|broadcasting|telecast|tv screen)\b|प्रसारण|टीवी स्क्रीन/i],
+  ["languages", /\b(languages?|multilingual|dubbing|native tongues?)\b|भाषा|बोली|डबिंग/i],
+  ["shield", /\b(protective stance|protection|protects?|guardians?|shields?|defending)\b|सुरक्षा|रक्षक|रक्षा करता/i],
   ["cake", /\b(cakes?|birthday|candles?)\b|केक|जन्मदिन/i],
   ["snack", /dorayaki|pancakes?|डोरायाकी|पैनकेक/i],
   ["phone", /\b(phones?|smartphones?|wallpapers?|mobile)\b|फ़ोन|मोबाइल/i],
   ["pages", /\b(manga|comics?|sketch|drawing|illustration|artwork)\b|कॉमिक|मंगा|चित्रकला/i],
-  ["world", /\b(globe|world map|global|worldwide|countries|continents|international)\b|दुनिया|विश्वभर|नक्शा/i],
+  ["world", /\b(globe|world map|geographic map|global|worldwide|countries|continents|international)\b|दुनिया|विश्वभर|नक्शा/i],
   ["tunnel", /time travel|time tunnel|22nd century|futuristic|समय यात्रा|भविष्य/i],
   ["film", /\b(films?|movies?|cinema|television|TV shows?)\b|फिल्म|सिनेमा/i],
 ];
@@ -43,6 +49,9 @@ function directShots(scene, blocked = new Set(), previous = []) {
     const candidates = [
       ...(plan.objects || []).filter(obj=>norm(obj) && norm(spoken).includes(norm(obj))),
       ...(row.objects || []), row.narration_segment, spoken, row.visual_description, row.animation,
+      // Use the setting only for establishing shots, never as a blanket prop.
+      ...(/wide (view|shot)|establishing|background|backdrop|regions?|states/i.test([row.animation,row.camera_movement].join(" "))
+        ? [row.environment || plan.environment] : []),
       ...(rows.length===1 ? [...(plan.objects || []),plan.primary_subject,scene.visual_suggestion] : []),
     ].filter(Boolean);
     let model=null, illustration=null;
