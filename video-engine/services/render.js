@@ -22,6 +22,7 @@ const { generateUniqueVisualIdentity } = require("../src/animations/identity/Vis
 const { validateSceneStatistics } = require("../src/animations/identity/StatisticsValidator");
 const { normalizeRenderMode } = require("../src/engine/qualityModes");
 const { buildDynamicPalette } = require("../src/engine/dynamicPalette");
+const { buildQualityReport } = require("./qualityReport");
 
 const ENGINE_ROOT = path.resolve(__dirname, "..");
 
@@ -322,6 +323,12 @@ async function main(runId) {
 
   // Save structured JSON quality report next to the rendered MP4
   const reportPath = outputPath.replace(/\.mp4$/i, "") + ".quality-report.json";
+  const { report: metrics } = buildQualityReport({
+    script,
+    outputPath: null,
+    renderDurationMs,
+    warnings: qcIssues,
+  });
   const qualityReport = {
     jobId,
     title: script.title,
@@ -332,6 +339,15 @@ async function main(runId) {
     directions: script.scenes.map(s=>s.direction),
     graphicsTier: process.env.GPU_QUALITY_TIER || "auto",
     concurrency,
+    ai_visual_plan_coverage: metrics.ai_visual_plan_coverage,
+    total_shots: metrics.total_shots,
+    avg_shots_per_scene: metrics.avg_shots_per_scene,
+    repeated_asset_count: metrics.repeated_asset_count,
+    fallback_percentage: metrics.fallback_percentage,
+    narration_sync_coverage: metrics.narration_sync_coverage,
+    intro_outro_similarity: metrics.intro_outro_similarity,
+    text_contrast_ratio: metrics.text_contrast_ratio,
+    text_readable: metrics.text_readable,
     visualIdentity: {
       style: visualIdentity.visualStyle.id,
       palette: visualIdentity.palette.id,

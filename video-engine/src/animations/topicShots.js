@@ -1,21 +1,22 @@
 const { shotCopy } = require("./shotCopy");
 const { planVisualBeats } = require("./background/VisualBeatPlanner");
 
-// Match concrete subjects before broad categories. A scene can change topic
-// mid-sentence, so prefer the words actually spoken in the current shot.
+// Match concrete subjects ONLY when strongly relevant to the spoken phrase.
+// Never slap unrelated buildings, books, or generic shapes onto unrelated topics
+// (e.g. a robotic cat adventure or food documentary).
 const subjects = [
   ["cup", /\b(trophies|trophy|world cup|championship|asia cup)\b|ट्रॉफी|विश्व कप|विश्वकप/i],
-  ["wicket", /\b(cricket|wickets?|batsman|batter|innings|dhoni|ipl|odi|t20)\b|क्रिकेट|धोनी|विकेट|बल्लेबाज/i],
-  ["rocket", /\b(rocket|launchpad|spacecraft|isro|nasa|spacex)\b|रॉकेट|इसरो|अंतरिक्ष यान/i],
-  ["planet", /\b(space|planets?|orbit|saturn|solar system|galaxy|cosmos)\b|अंतरिक्ष|ग्रह|शनि|ब्रह्मांड/i],
-  ["books", /\b(books?|libraries|library|university|education|school|learning)\b|शिक्षा|किताब|पुस्तक|विश्वविद्यालय/i],
-  ["temple", /\b(history|historic|ancient|ruins|nalanda|temples?|archaeology|empire)\b|इतिहास|नालंदा|प्राचीन|मंदिर/i],
-  ["dna", /\b(dna|genetics|genome|biology|medicine|medical|health|healthcare)\b|डीएनए|चिकित्सा|स्वास्थ्य|जीव विज्ञान/i],
-  ["forest", /\b(nature|forests?|trees?|wildlife|ecology|environment|climate)\b|प्रकृति|पेड़|जंगल|पर्यावरण|जलवायु/i],
-  ["coins", /\b(business|finance|markets?|investment|economy|banking|revenue|profits?|money|sales)\b|व्यापार|बाज़ार|वित्त|अर्थव्यवस्था|निवेश/i],
-  ["server", /\b(servers?|cloud computing|hosting|data cent(er|re)s?|vercel|infrastructure)\b|सर्वर|क्लाउड/i],
-  ["chip", /\b(technology|computers?|software|ai|tech|internet|chips?|processors?|digital|robots?|artificial intelligence)\b|कंप्यूटर|तकनीक|प्रौद्योगिकी|कृत्रिम बुद्धिमत्ता/i],
-  ["city", /\b(city|cities|buildings?|skyline|architecture|urban|real estate)\b|शहर|इमारत|वास्तुकला/i],
+  ["wicket", /\b(cricket|wickets?|batsman|batter|innings|dhoni|kohli|ipl|odi|t20)\b|क्रिकेट|धोनी|कोहली|विकेट|बल्लेबाज/i],
+  ["rocket", /\b(rocket|launchpad|spacecraft|isro|nasa|spacex|chandrayaan)\b|रॉकेट|इसरो|चंद्रयान|अंतरिक्ष यान/i],
+  ["planet", /\b(space|planets?|orbit|saturn|solar system|galaxy|cosmos|lunar|moon)\b|अंतरिक्ष|ग्रह|शनि|ब्रह्मांड|चांद/i],
+  ["books", /\b(libraries|library|university|textbooks?|manuscripts?|nalanda library)\b|पुस्तकालय|विश्वविद्यालय|पुस्तक/i],
+  ["temple", /\b(nalanda|ancient temple|monuments?|ruins|archaeology)\b|नालंदा|मंदिर|स्मारक|अवशेष/i],
+  ["dna", /\b(dna|genetics|genome|chromosome)\b|डीएनए|जीनोम/i],
+  ["forest", /\b(forests?|rainforest|jungle|trees?|wildlife|ecosystem)\b|जंगल|वन|पेड़|वन्यजीव/i],
+  ["coins", /\b(currency|coins?|stock market|banking|revenue|profits?|investing|finance)\b|मुद्रा|बाज़ार|वित्त|निवेश|लाभ/i],
+  ["server", /\b(servers?|cloud computing|data cent(er|re)s?|hosting|vercel)\b|सर्वर|क्लाउड/i],
+  ["chip", /\b(microchip|processor|semiconductor|neural network|gpu|cpu|artificial intelligence)\b|प्रोसेसर|चिप|कृत्रिम बुद्धिमत्ता/i],
+  ["city", /\b(skyline|skyscraper|urban planning|real estate|metro city)\b|गगनचुंबी|शहर की योजना/i],
 ];
 
 function matchSubject(text) {

@@ -17,7 +17,15 @@ function ensureDir(dir) {
 }
 
 function normalizeScriptPayload(payload = {}) {
-  const scenes = Array.isArray(payload.scenes) ? payload.scenes : [];
+  // Support both script.scenes and video_plan.scenes
+  const scenes =
+    Array.isArray(payload.scenes) && payload.scenes.length > 0
+      ? payload.scenes
+      : Array.isArray(payload.video_plan?.scenes) && payload.video_plan.scenes.length > 0
+        ? payload.video_plan.scenes
+        : Array.isArray(payload.script?.scenes) && payload.script.scenes.length > 0
+          ? payload.script.scenes
+          : [];
   if (scenes.length === 0) {
     const err = new Error("Script must include at least one scene to render a video.");
     err.status = 400;
@@ -39,13 +47,29 @@ function normalizeScriptPayload(payload = {}) {
     sound_effects: scene.sound_effects || scene.soundEffects || "",
     on_screen_text: scene.on_screen_text || scene.onScreenText || "",
     transition: scene.transition || "fade",
+    // Preserve Gemini / n8n visual direction & structured shots
+    ...(scene.visual_plan && typeof scene.visual_plan === "object" ? { visual_plan: scene.visual_plan } : {}),
+    ...(Array.isArray(scene.shots) ? { shots: scene.shots } : {}),
+    ...(scene.ai_elements && typeof scene.ai_elements === "object" ? { ai_elements: scene.ai_elements } : {}),
+    ...(Array.isArray(scene.highlight_words) ? { highlight_words: scene.highlight_words } : {}),
+    ...(Array.isArray(scene.visual_data) ? { visual_data: scene.visual_data } : {}),
+    ...(Array.isArray(scene.source_references) ? { source_references: scene.source_references } : {}),
+    ...(scene.environment_type ? { environment_type: String(scene.environment_type) } : {}),
+    ...(scene.mood ? { mood: String(scene.mood) } : {}),
   }));
 
   return {
-    title: String(payload.title || "Documentary").trim(),
+    title: String(payload.title || payload.script?.title || "Documentary").trim(),
     duration_seconds:
       Number(payload.duration_seconds || payload.durationSeconds) || 0,
     ...(payload.video_seed ? { video_seed: String(payload.video_seed) } : {}),
+    ...(payload.environment_type ? { environment_type: String(payload.environment_type) } : {}),
+    ...(payload.mood ? { mood: String(payload.mood) } : {}),
+    ...(payload.render_mode ? { render_mode: String(payload.render_mode) } : {}),
+    ...(payload.theme_id ? { theme_id: String(payload.theme_id) } : {}),
+    ...(payload.custom_palette && typeof payload.custom_palette === "object"
+      ? { custom_palette: payload.custom_palette }
+      : {}),
     scenes: normalizedScenes,
   };
 }

@@ -115,7 +115,7 @@ function rowsFor(ctx, text, title, focus="") {
   // Prefer quantities, then proper nouns or long content words.
   const score = (w,i) => /[0-9०-९]/.test(w)?100:
     focus && w.toLowerCase().replace(/[.,!?।]$/,"")===focus.toLowerCase()?90:
-    /^(others|which|their|these|those|having|while|there|about|through|using|traditional|published|approximately|character|between|before|after|from|this|that|with|because|they|उसके|जिसके|उन्होंने|लेकिन)\W*$/i.test(w)?-1:
+    /^(others|which|their|these|those|having|while|there|about|through|using|traditional|published|approximately|character|between|before|after|from|this|that|with|because|they|allowing|displaying|including|making|being|becoming|without|within|across|around|along|against|into|over|under|उसके|जिसके|उन्होंने|लेकिन|लिए|साथ|होता|होती|करता|करती|किया|करते)\W*$/i.test(w)?-1:
     (/^[A-Z]/.test(w) && i ? 5 : 0) + w.length;
   let hero=0;
   words.forEach((word,i)=>{ if(score(word,i)>score(words[hero],hero)) hero=i; });
@@ -164,29 +164,31 @@ function drawKinetic(ctx, {text,label="",scene=0,beat=0,time,elapsed,duration,
   const enter=clamp(elapsed/Math.min(.68,duration*.31));
   const exit=clamp(1-(duration-elapsed)/Math.min(.22,duration*.12));
   const family=(Math.floor(variant/4)+scene)%4;
+  const cleanMode = renderMode === "clean";
   if(!foreground){
   atmosphere(ctx,time+variant%16+scene*2,ink,pal.bgA,pal.bgB,family);
-  if(qMode.useNoiseBackdrop) drawNoiseBackdrop(ctx,{time,palette:pal,seed:`${variant}:${scene}`,step:qMode.noiseGridStep,mood});
-  if(motif) drawMotif(ctx,motif,time,pal,variant+scene*31);
-  if(qMode.useRoughLayer) drawRoughAccents(ctx,{canvas:ctx.canvas,palette:pal,time,sceneIndex:scene,seed:variant+1});
+  if(!cleanMode && qMode.useNoiseBackdrop) drawNoiseBackdrop(ctx,{time,palette:pal,seed:`${variant}:${scene}`,step:qMode.noiseGridStep,mood});
+  if(!cleanMode && motif) drawMotif(ctx,motif,time,pal,variant+scene*31);
+  if(!cleanMode && qMode.useRoughLayer) drawRoughAccents(ctx,{canvas:ctx.canvas,palette:pal,time,sceneIndex:scene,seed:variant+1});
   ctx.fillStyle=gradient(ctx,0,0,0,1080,[pal.bgA+"00",pal.bgA+"88",pal.bgA+"8c",pal.bgA+"00"]);
   ctx.fillRect(0,0,1920,1080);
   }
   if(backgroundOnly) {ctx.restore();return;}
-  const align=side ? (side==="right"?"left":"right") : title?"center":["left","center","right","center"][style%4];
-  const x=align==="left"?178:align==="right"?1742:960;
+  // Keep text cleanly centered and evenly aligned across every scene
+  const align = side ? (side==="right"?"left":"right") : "center";
+  const x = align==="left"?178:align==="right"?1742:960;
   ctx.textAlign=align;
   ctx.textBaseline="middle";
   if(label) {
-    ctx.font=font(34,false);
-    ctx.fillStyle="#ffffff";
-    ctx.globalAlpha=ease(time/.45);
-    ctx.fillText(label,x,161,1520);
+    ctx.font=font(32,false);
+    ctx.fillStyle="#e2e8f0";
+    ctx.globalAlpha=ease(time/.45) * 0.9;
+    ctx.fillText(label,x,148,1480);
     ctx.globalAlpha=1;
   }
   const {lines,total}=rowsFor(ctx,text,title,focus);
-  const scale=Math.min(side ? .5 : 1,640/total)*(.98+.036*p);
-  ctx.translate(x,566-85*exit**2);
+  const scale=Math.min(side ? .5 : 1,620/total)*(.98+.03*p);
+  ctx.translate(x,545-70*exit**2);
   ctx.scale(scale,scale);
   for(const [i,line] of lines.entries()) {
     const u=clamp((enter-.32*i/Math.max(1,lines.length-1))/.68);
