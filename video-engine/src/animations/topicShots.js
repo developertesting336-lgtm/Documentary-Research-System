@@ -16,10 +16,12 @@ const subjects = [
   ["coins", /\b(currency|coins?|stock market|banking|revenue|profits?|investing|finance)\b|मुद्रा|बाज़ार|वित्त|निवेश|लाभ/i],
   ["server", /\b(servers?|cloud computing|data cent(er|re)s?|hosting|vercel)\b|सर्वर|क्लाउड/i],
   ["chip", /\b(microchip|processor|semiconductor|neural network|gpu|cpu|artificial intelligence)\b|प्रोसेसर|चिप|कृत्रिम बुद्धिमत्ता/i],
-  ["city", /\b(skyline|skyscraper|urban planning|real estate|metro city)\b|गगनचुंबी|शहर की योजना/i],
+  ["city", /\b(skyline|skyscraper|urban planning|real estate|metro city)\b|गगनचुंबी|शहर/i],
 ];
 
 function matchSubject(text) {
+  if (/^technology$/i.test(text)) return "chip";
+  if (/^nature$/i.test(text)) return "forest";
   return subjects.find(([, pattern]) => pattern.test(text || ""))?.[0];
 }
 

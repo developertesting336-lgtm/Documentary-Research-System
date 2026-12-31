@@ -61,13 +61,14 @@ function createIsolatedSceneContext(rawScript = {}, jobId = null) {
         : [],
       // Preserve current-job AI visual direction (NEVER leak from prior jobs)
       visual_plan,
+      planned_duration: duration,
       shots: topLevelShots.length ? topLevelShots : visual_plan?.shots || [],
       // Explicitly clear any stale runtime media/cache fields from prior jobs
       image_file: null,
       video_file: null,
       audio_file: null,
       word_timings: [],
-      ai_elements: scene.ai_elements && typeof scene.ai_elements === "object" ? scene.ai_elements : null,
+      ai_elements: null,
       bg_plan: null,
     };
   });

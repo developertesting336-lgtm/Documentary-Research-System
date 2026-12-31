@@ -1,5 +1,5 @@
 const { directionFor } = require("../src/engine/direction");
-const { topicShots } = require("../src/animations/topicShots");
+const {directShots} = require("../src/engine/shotDirector");
 const { getQualityMode } = require("../src/engine/qualityModes");
 
 // Bake a short settling movement once per production, not once per frame.
@@ -37,9 +37,24 @@ async function planCinema(script, recent, seed, visuals) {
   }
   const seen = recent;
   const blocked = new Set(recent.at(-1)?.fingerprint?.objectIds || []);
+  const recentSubjects = [];
+  // Only fingerprint models selected for the final cut.
+  visuals.objectIds = visuals.objectIds.filter(id=>!id.startsWith("model:") && !id.startsWith("story:"));
   for (const [i, s] of script.scenes.entries()) {
-    const d = directionFor(s, i, seed, seen);
-    const shots = s.topicShots?.length ? s.topicShots : topicShots(s, script.title, blocked);
+    const plan = s.visual_plan || {};
+    const ai = {...s.ai_elements};
+    if (plan.environment) ai.environment = plan.environment;
+    if (plan.lighting) ai.lighting = plan.lighting;
+    if (plan.camera) ai.camera_style = plan.camera;
+    if (plan.transition) ai.transition = plan.transition;
+    if (plan.color_palette?.length) ai.colors = {accent:plan.color_palette[0],secondary:plan.color_palette[1]};
+    const d = directionFor({...s,ai_elements:ai}, i, seed, seen);
+    const shots = directShots(s,blocked,recentSubjects);
+    for(const shot of shots) {
+      recentSubjects.push(shot.model || shot.illustration);
+      if(shot.illustration) visuals.objectIds.push("art:"+shot.illustration);
+    }
+    if(shots.some(x=>x.model || x.illustration) || plan.shots?.length) d.parts=[];
     s.topicShots = shots;
     if (blocked.has("model:" + d.model)) d.model = null;
     if (d.parts.length) {
@@ -64,8 +79,8 @@ async function planCinema(script, recent, seed, visuals) {
       "scene-palette:" + i + ":" + d.palette.accent,
       "light:" + i + ":" + d.lighting,
     ];
-    if (mode.useThreeLayer) {
-      for (const model of new Set([...shots.map((x) => x.model), d.model].filter(Boolean)))
+    if (shots.length) {
+      for (const model of new Set(shots.map((x) => x.model).filter(Boolean)))
         ids.push("model:" + model);
     }
     visuals.objectIds.push(...ids);

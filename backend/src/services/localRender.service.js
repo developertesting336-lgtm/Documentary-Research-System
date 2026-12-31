@@ -17,15 +17,8 @@ function ensureDir(dir) {
 }
 
 function normalizeScriptPayload(payload = {}) {
-  // Support both script.scenes and video_plan.scenes
-  const scenes =
-    Array.isArray(payload.scenes) && payload.scenes.length > 0
-      ? payload.scenes
-      : Array.isArray(payload.video_plan?.scenes) && payload.video_plan.scenes.length > 0
-        ? payload.video_plan.scenes
-        : Array.isArray(payload.script?.scenes) && payload.script.scenes.length > 0
-          ? payload.script.scenes
-          : [];
+  const {extractRawScenes} = require(path.join(VIDEO_ENGINE_DIR, "src/engine/visualPlan"));
+  const scenes = extractRawScenes(payload);
   if (scenes.length === 0) {
     const err = new Error("Script must include at least one scene to render a video.");
     err.status = 400;

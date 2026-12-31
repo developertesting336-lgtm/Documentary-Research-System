@@ -15,12 +15,12 @@ function textSimilarity(a = "", b = "") {
 function buildQualityReport({ script, outputPath, renderDurationMs = 0, warnings = [], errors = [] }) {
   const scenes = Array.isArray(script?.scenes) ? script.scenes : [];
   const totalScenes = scenes.length;
-  const scenesWithVisualPlan = scenes.filter((s) => Boolean(s?.visual_plan)).length;
-  const totalShots = scenes.reduce((sum, s) => sum + (Array.isArray(s?.shots) ? s.shots.length : 0), 0);
+  const scenesWithVisualPlan = scenes.filter((s) => s?.visual_plan && s.visual_plan.source !== "typography_fallback").length;
+  const totalShots = scenes.reduce((sum, s) => sum + (s.topicShots?.length || s.shots?.length || 0), 0);
   const scenesWithWordTimings = scenes.filter((s) => Array.isArray(s?.word_timings) && s.word_timings.length > 0).length;
-  const fallbackScenes = scenes.filter((s) => !s?.visual_plan && !s?.ai_elements?.motif).length;
+  const fallbackScenes = scenes.filter((s) => !s.visual_plan || s.visual_plan.source === "typography_fallback").length;
 
-  const assetIds = scenes.flatMap((s) => [s?.ai_elements?.motif, ...(s?.visual_plan?.objects || [])]).filter(Boolean);
+  const assetIds = scenes.flatMap((s) => (s.topicShots || []).map(shot=>shot.model || shot.illustration)).filter(Boolean);
   const uniqueAssets = new Set(assetIds);
   const repeatedAssetCount = Math.max(0, assetIds.length - uniqueAssets.size);
 

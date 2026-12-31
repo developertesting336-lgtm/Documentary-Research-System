@@ -302,6 +302,7 @@ export function transformWorkflowResponse(payload, inputInfo) {
     }
   }
 
+  const planned = data.video_plan?.scenes ?? script.video_plan?.scenes;
   const scenes = script.scenes.map((scene, index) => {
     const startSeconds = parseTimestamp(scene.start_time);
     const endSeconds = parseTimestamp(scene.end_time);
@@ -317,8 +318,17 @@ export function transformWorkflowResponse(payload, inputInfo) {
       throw new Error(`Narration missing in scene ${index + 1}.`);
     }
 
+    const sceneNumber = scene.scene_number ?? scene.id ?? index + 1;
+    const paired = Array.isArray(planned) && planned.find((row, i) =>
+      String(row?.scene_number ?? row?.id ?? i+1) === String(sceneNumber));
+    const extra = paired && (!paired.narration || String(paired.narration).trim() === narration.trim())
+      ? paired : {};
     return {
-      sceneNumber: scene.scene_number || index + 1,
+      sceneNumber,
+      visual_plan: scene.visual_plan ?? extra.visual_plan,
+      shots: scene.shots ?? extra.shots,
+      highlight_words: scene.highlight_words ?? scene.visual_plan?.highlight_words ?? extra.visual_plan?.highlight_words,
+      visual_data: scene.visual_data,
       title: scene.section_title || scene.title || `Scene ${index + 1}`,
       duration: formatDuration(durationSeconds),
       durationSeconds,
@@ -660,6 +670,10 @@ export async function startLocalVideoRender(script, options = {}) {
         section_title: scene.title || `Scene ${index + 1}`,
         duration_seconds: Number(scene.durationSeconds) || 10,
         narration: scene.narration || "",
+        visual_plan: scene.visual_plan,
+        shots: scene.shots,
+        highlight_words: scene.highlight_words,
+        visual_data: scene.visual_data,
         visual_suggestion: scene.visualDirection || "",
         camera_movement: scene.cameraMovement || "zoom in",
         background_music: scene.backgroundMusic || scene.audioCue || "",

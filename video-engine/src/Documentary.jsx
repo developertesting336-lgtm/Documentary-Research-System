@@ -10,7 +10,7 @@ import { Scene } from "./Scene";
 import { DocumentaryIntro } from "./components/DocumentaryIntro";
 import { resolveVideoTheme } from "./animations/motion";
 
-export const INTRO_DURATION_SECONDS = 5;
+export const INTRO_DURATION_SECONDS = 2.2;
 
 export function getIntroFrames(script, fps) {
   const scenes = Array.isArray(script?.scenes) ? script.scenes : [];
